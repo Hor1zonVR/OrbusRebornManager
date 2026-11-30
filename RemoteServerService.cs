@@ -56,7 +56,7 @@ def atomic(p,data):
     fd,tmp=tempfile.mkstemp(dir=p.parent,prefix='.rm-')
     try:
         with os.fdopen(fd,'wb') as f: f.write(data); f.flush(); os.fsync(f.fileno())
-        os.chmod(tmp,0o644)
+        os.chmod(tmp,(p.stat().st_mode & 0o777) if p.exists() else 0o644)
         os.replace(tmp,p)
     finally:
         if os.path.exists(tmp): os.unlink(tmp)
@@ -295,6 +295,49 @@ print(json.dumps(out,ensure_ascii=True))
     public Task<string> StartAsync() => RunAsync<string>("start");
     public Task<string> StopAsync() => RunAsync<string>("stop");
     public Task<string> RestartAsync() => RunAsync<string>("restart");
+    public async Task<long> ExportLogsAsync(string destination)
+    {
+        string full = Path.GetFullPath(destination);
+        string temp = Path.Combine(Path.GetDirectoryName(full)!, ".rm-log-" + Guid.NewGuid().ToString("N") + ".tmp");
+        // Fixed remote program, encoded folder only; stream all retained logs to disk.
+        string script = """
+import sys, pathlib, base64, subprocess
+root=pathlib.Path(base64.b64decode(sys.argv[1]).decode()).expanduser()
+if not root.is_absolute() or not (root/'docker-compose.yml').is_file(): raise ValueError('Invalid checkout')
+sys.exit(subprocess.call(['sudo','-n','docker','compose','-f',str(root/'docker-compose.yml'),'logs','--no-color','--timestamps','game','api'],cwd=root,stderr=sys.stdout))
+""";
+        string command = "python3 -c 'import base64;exec(base64.b64decode(\"" + B64(script) + "\"))' '" + B64(profile.Folder) + "'";
+        using var proc = new Process { StartInfo = new ProcessStartInfo {
+            FileName = "ssh.exe", UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
+        }};
+        foreach (string arg in new[] {"-T","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","IdentitiesOnly=yes","-o","ConnectTimeout=8","-i",profile.KeyPath,profile.User+"@"+profile.Host,command})
+            proc.StartInfo.ArgumentList.Add(arg);
+        bool started = false;
+        try
+        {
+            if (!proc.Start()) throw new InvalidOperationException("Could not start SSH.");
+            started = true;
+            proc.StandardInput.Close();
+            var error = proc.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+            await using (var output = new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,131072,true))
+            {
+                await proc.StandardOutput.BaseStream.CopyToAsync(output,timeout.Token);
+                await proc.WaitForExitAsync(timeout.Token);
+            }
+            string stderr = await error;
+            if (proc.ExitCode != 0) throw new InvalidOperationException("Remote log export failed: " + stderr);
+            long bytes = new FileInfo(temp).Length;
+            File.Move(temp,full,true);
+            return bytes;
+        }
+        finally
+        {
+            if (started && !proc.HasExited) try { proc.Kill(entireProcessTree:true); } catch { }
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
     public Task<string> LogsAsync() => RunAsync<string>("logs");
     public Task<ServerComponentRow[]> ListAsync() => RunAsync<ServerComponentRow[]>("list");
     public Task<RemoteModSnapshot> ReadAsync(string file) => RunAsync<RemoteModSnapshot>("read",file);
