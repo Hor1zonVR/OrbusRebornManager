@@ -74,13 +74,12 @@ public sealed class ServerCharacterInspector
 })().catch(e => console.log("ORBUS_CHARACTER_VIEW:" + JSON.stringify({ok:false,error:String(e.message||e).slice(0,300)})));
 """;
 
-    public async Task<ServerCharacterSnapshot> ReadAsync(string serverPath, string name)
+    public async Task<ServerCharacterSnapshot> ReadAsync(string serverPath, string name, RemoteServerService? remote = null)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 80 || name.Any(char.IsControl))
             throw new InvalidOperationException("Select a valid character.");
-        string folder = ServerHostService.ValidateServerPath(serverPath);
-        string output = await _host.ComposeAsync(folder, 29000,
-            "exec", "-T", "api", "node", "-e", QueryJs, name);
+        string output = remote == null ? await _host.ComposeAsync(serverPath, 29000,
+            "exec", "-T", "api", "node", "-e", QueryJs, name) : await remote.QueryCharacterAsync("exec", "-T", "api", "node", "-e", QueryJs, name);
         string? line = output.Split('\n')
             .LastOrDefault(x => x.StartsWith("ORBUS_CHARACTER_VIEW:", StringComparison.Ordinal));
         if (line == null)
