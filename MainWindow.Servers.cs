@@ -248,6 +248,7 @@ public partial class MainWindow
             MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         if (row.Path == RemoteCardKey)
         {
+            if (_serverBusy) return;
             try { if (File.Exists(RemoteProfilePath)) File.Delete(RemoteProfilePath); }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "Could not forget remote server"); return; }
             if (IsRemoteSelected) _selectedServerPath = null;
@@ -284,8 +285,10 @@ public partial class MainWindow
         ExportFullServerLogsButton.IsEnabled = !IsRemoteSelected;
         OpenLocalServerFolderButton.IsEnabled = !IsRemoteSelected;
         ImportLocalServerComponentButton.IsEnabled = !IsRemoteSelected;
+        ++_statusRequestNumber;
         _serverStatusKnown = false;
         _serverRunning = false;
+        ServerLogsText.Clear();
         SetServerStatusUnknown();
         ResetPlayersForServer();
         ShowPanel("serverdetail");
@@ -576,6 +579,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
+            if (request != _componentRefreshRequest || folder != _selectedServerPath) return;
             EmptyInstalledServerComponents.Visibility = Visibility.Visible;
             if (request == _componentRefreshRequest) Log("Couldn't read server components: " + ex.Message);
         }
