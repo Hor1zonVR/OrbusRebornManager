@@ -23,9 +23,12 @@ public partial class MainWindow
                          item.Type.Equals("equipment", StringComparison.OrdinalIgnoreCase) ||
                          item.Type.Equals("equpiment", StringComparison.OrdinalIgnoreCase));
 
+    private static bool IsWeapon(ServerItemEntry? item) => item != null &&
+        (item.Type.Equals("classweapon", StringComparison.OrdinalIgnoreCase) || item.Slot.Equals("weapon", StringComparison.OrdinalIgnoreCase));
+
     private void RefreshEquipmentControls()
     {
-        if (PlayerPrepareGearButton == null) return;
+        if (PlayerPrepareGearButton == null || GearEditorPanel == null || GearArmorField == null || GearAttackField == null || GiveExperimentalGearButton == null || GearSafetyOptInCheck == null || GearPreviewButton == null || UndoEquipmentTestButton == null) return;
         bool allowed = CanGenerateEquipment(_selectedCatalogItem) &&
                        _chosenPlayer != null && !_equipmentGrantBusy && !_giftBusy && !_playerBusy;
         PlayerPrepareGearButton.IsEnabled = allowed;
@@ -33,8 +36,11 @@ public partial class MainWindow
         GearPreviewButton.IsEnabled = allowed;
         UndoEquipmentTestButton.IsEnabled = _chosenPlayer != null &&
             !_equipmentGrantBusy && !_giftBusy && !_playerBusy;
-        if (!CanGenerateEquipment(_selectedCatalogItem) || _chosenPlayer == null)
-            GearEditorPanel.Visibility = Visibility.Collapsed;
+        bool gear = CanGenerateEquipment(_selectedCatalogItem) && _chosenPlayer != null;
+        GearEditorPanel.Visibility = gear ? Visibility.Visible : Visibility.Collapsed;
+        PlayerGiftButton.Visibility = gear ? Visibility.Collapsed : Visibility.Visible;
+        GearArmorField.Visibility = gear && !IsWeapon(_selectedCatalogItem) ? Visibility.Visible : Visibility.Collapsed;
+        GearAttackField.Visibility = gear && IsWeapon(_selectedCatalogItem) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ToggleGearEditor_Click(object sender, RoutedEventArgs e)
@@ -65,8 +71,8 @@ public partial class MainWindow
         string[] affixes = GearAffixesText.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return ServerEquipmentInstanceWriter.MakeMetadata(itemLevel, plus, rarity, affixes,
             OptionalExperimentalStat(GearDurabilityText.Text, "Maximum durability"),
-            OptionalExperimentalStat(GearArmorText.Text, "Armour"),
-            OptionalExperimentalStat(GearAttackText.Text, "Attack"));
+            IsWeapon(_selectedCatalogItem) ? null : OptionalExperimentalStat(GearArmorText.Text, "Armour"),
+            IsWeapon(_selectedCatalogItem) ? OptionalExperimentalStat(GearAttackText.Text, "Attack") : null);
     }
 
     private void PreviewGear_Click(object sender, RoutedEventArgs e)
