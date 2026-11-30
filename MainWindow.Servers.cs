@@ -282,7 +282,7 @@ public partial class MainWindow
         SelectedServerPathText.Text = IsRemoteSelected ? "SSH · " + ReadRemoteProfile()?.Host + " · " + ReadRemoteProfile()?.Folder : _selectedServerPath;
         ServerPlayersTabButton.IsEnabled = true;
         WorldTabButton.IsEnabled = true;
-        ExportFullServerLogsButton.IsEnabled = !IsRemoteSelected;
+        ExportFullServerLogsButton.IsEnabled = true;
         OpenLocalServerFolderButton.IsEnabled = !IsRemoteSelected;
         ImportLocalServerComponentButton.IsEnabled = true;
         DeployAbilitiesButton.Visibility = IsRemoteSelected ? Visibility.Visible : Visibility.Collapsed;
@@ -514,7 +514,7 @@ public partial class MainWindow
     private async void ExportFullServerLogs_Click(object sender, RoutedEventArgs e)
     {
         if (_fullLogExporting) return;
-        string? server = ServerFolder();
+        string? server = ServerTarget();
         if (server == null) return;
         var dialog = new SaveFileDialog
         {
@@ -531,7 +531,7 @@ public partial class MainWindow
         ConsoleStatusText.Text = "Exporting all retained Docker logs directly to disk...";
         try
         {
-            long bytes = await _serverHost.ExportRetainedLogsAsync(server, dialog.FileName);
+            long bytes = server == RemoteCardKey ? await RemoteService().ExportLogsAsync(dialog.FileName) : await _serverHost.ExportRetainedLogsAsync(server, dialog.FileName);
             ConsoleStatusText.Text = "Exported " + bytes.ToString("N0") +
                 " bytes of retained game + API logs.";
             Log("Exported retained server logs to " + dialog.FileName);
@@ -550,7 +550,7 @@ public partial class MainWindow
         finally
         {
             _fullLogExporting = false;
-            ExportFullServerLogsButton.IsEnabled = !IsRemoteSelected;
+            ExportFullServerLogsButton.IsEnabled = true;
         }
     }
 
