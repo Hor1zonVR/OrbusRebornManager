@@ -169,8 +169,18 @@ public sealed class ServerPlayerService
         string path = Path.Combine(ServerHostService.ValidateServerPath(serverPath),
             "content", "items", "item-serverdata.txt");
         if (!File.Exists(path)) throw new FileNotFoundException("Orbus item catalogue not found", path);
-        var result = new List<ServerItemEntry>();
         using var parser = new TextFieldParser(path, Encoding.UTF8);
+        return ParseItems(parser);
+    }
+    public List<ServerItemEntry> ParseItems(string csv)
+    {
+        using var reader = new StringReader(csv);
+        using var parser = new TextFieldParser(reader);
+        return ParseItems(parser);
+    }
+    private static List<ServerItemEntry> ParseItems(TextFieldParser parser)
+    {
+        var result = new List<ServerItemEntry>();
         parser.TextFieldType = FieldType.Delimited;
         parser.SetDelimiters(",");
         parser.HasFieldsEnclosedInQuotes = true;
@@ -204,10 +214,10 @@ public sealed class ServerPlayerService
         return result.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public async Task<ServerPlayerDirectoryResult> LoadAsync(string serverPath)
+    public async Task<ServerPlayerDirectoryResult> LoadAsync(string serverPath, RemoteServerService? remote = null, string? remoteIdentity = null)
     {
-        string folder = ServerHostService.ValidateServerPath(serverPath);
-        string cachePath = GetCachePath(folder);
+        string folder = remote == null ? ServerHostService.ValidateServerPath(serverPath) : "ssh:" + (remoteIdentity ?? throw new ArgumentNullException(nameof(remoteIdentity)));
+        string cachePath = GetCachePath(folder, remote != null);
         var history = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
@@ -221,8 +231,8 @@ public sealed class ServerPlayerService
         var diagnostics = new List<string>();
         try
         {
-            string output = await _host.ComposeAsync(folder, 35000,
-                "exec", "-T", "api", "node", "-e", CharacterQueryJs);
+            string output = remote == null ? await _host.ComposeAsync(folder, 35000,
+                "exec", "-T", "api", "node", "-e", CharacterQueryJs) : await remote.QueryCharacterAsync("exec", "-T", "api", "node", "-e", CharacterQueryJs);
             string? data = output.Split('\n').Reverse()
                 .FirstOrDefault(line => line.StartsWith("ORBUS_MANAGER_PLAYERS:", StringComparison.Ordinal));
             if (data == null) throw new InvalidOperationException("No player data returned by the server bridge.");
@@ -258,9 +268,9 @@ public sealed class ServerPlayerService
         string presenceSource = "Live named-player list not exposed by this server version";
         try
         {
-            string response = await _host.ComposeAsync(folder, 14000,
+            string response = remote == null ? await _host.ComposeAsync(folder, 14000,
                 "exec", "-T", "api", "curl", "-fsS", "--max-time", "9",
-                "http://localhost:3000/serverinfo");
+                "http://localhost:3000/serverinfo") : await remote.ServerInfoAsync();
             using var doc = JsonDocument.Parse(response);
             var root = doc.RootElement;
             if (root.ValueKind == JsonValueKind.Object)
@@ -325,9 +335,9 @@ public sealed class ServerPlayerService
         return result.Length > 1000 ? result[..1000] : result;
     }
 
-    private string GetCachePath(string folder)
+    private string GetCachePath(string folder, bool remote = false)
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(folder).ToUpperInvariant()));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(remote ? folder : Path.GetFullPath(folder).ToUpperInvariant()));
         return Path.Combine(_cacheRoot, Convert.ToHexString(hash)[..24] + ".json");
     }
 
