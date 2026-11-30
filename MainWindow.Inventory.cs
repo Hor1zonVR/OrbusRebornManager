@@ -283,7 +283,7 @@ public partial class MainWindow
     private async Task LoadCharacterSnapshotAsync()
     {
         if (_chosenPlayer == null) return;
-        string? folder = ServerFolder(false);
+        string? folder = ServerTarget(false);
         if (folder == null) return;
         int request = ++_characterRequest;
         string name = _chosenPlayer.Name;
@@ -294,7 +294,7 @@ public partial class MainWindow
         VisibleClassProgress.Clear();
         try
         {
-            var result = await _characterInspector.ReadAsync(folder, name);
+            var result = await _characterInspector.ReadAsync(folder, name, folder == RemoteCardKey ? RemoteService() : null);
             if (request != _characterRequest ||
                 !string.Equals(folder, _selectedServerPath, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(name, _chosenPlayer?.Name, StringComparison.OrdinalIgnoreCase))
