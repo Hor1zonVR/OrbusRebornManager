@@ -101,6 +101,46 @@ elif action=='import':
     finally:
         os.unlink(tmp)
     out='Component imported. Restart game to load it.'
+elif action=='deploy':
+    paths={'Runemage.js':active/'Runemage.js','Practicedummy.js':active/'Practicedummy.js','15-RebornWorldTrainer.json':root/'content'/'dialog'/'15-RebornWorldTrainer.json'}
+    bundle=q['bundle']
+    if not isinstance(bundle,dict) or not bundle or not set(bundle).issubset(paths): raise ValueError('Unknown deployment target')
+    plan=[]
+    for n,encoded in bundle.items():
+        p=check(paths[n])
+        data=base64.b64decode(encoded,validate=True)
+        if not 0<len(data)<=2097152: raise ValueError('Invalid deployment file size')
+        if n.endswith('.js'):
+            if read(disabled/n,2097152) is not None: raise ValueError('Enable disabled component before updating: '+n)
+            expected='OrbusAbilities' if n=='Runemage.js' else 'RebornWorld'
+            if json.loads(manifest(data)[len('// @orbus-server-mod '):])['id']!=expected: raise ValueError('Wrong mod manifest: '+n)
+        else: json.loads(data)
+        old=read(p,2097152)
+        if old==data: continue
+        if old is not None and n.endswith('.js'):
+            line=manifest(old)
+            if not line or json.loads(line[len('// @orbus-server-mod '):])['id']!=expected: raise ValueError('Unknown existing override: '+n)
+        if old is not None and n.endswith('.json'): raise ValueError('Different trainer dialogue exists; reconcile manually')
+        plan.append((p,data,old))
+    backup=check(root/'.orbusmanager'/'backups'/'deployments')
+    backup.mkdir(parents=True,exist_ok=True)
+    journal=pathlib.Path(tempfile.mkdtemp(dir=backup,prefix='deploy-'))
+    for p,data,old in plan:
+        if old is not None: (journal/p.name).write_bytes(old)
+    done=[]
+    try:
+        for p,data,old in plan:
+            if read(p,2097152)!=old: raise ValueError('File changed during deployment: '+p.name)
+            p.parent.mkdir(parents=True,exist_ok=True)
+            atomic(p,data)
+            done.append((p,data,old))
+    except Exception:
+        for p,data,old in reversed(done):
+            if read(p,2097152)==data:
+                if old is None: p.unlink()
+                else: atomic(p,old)
+        raise
+    out='Updated '+str(len(plan))+' files. Settings preserved. Backup: '+str(journal)+'. Reload game mods to apply.'
 elif action=='list':
     out=[]
     for folder,enabled in [(active,True),(disabled,False)]:
@@ -155,12 +195,12 @@ print(json.dumps(out,ensure_ascii=True))
     private static string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
     private async Task<T> RunAsync<T>(string action, string? component = null,
         bool enabled = false, RemoteModSnapshot? snapshot = null, string? settings = null,
-        string[]? args = null, byte[]? bytes = null)
+        string[]? args = null, byte[]? bytes = null, System.Collections.Generic.Dictionary<string,string>? bundle = null)
     {
         string payload = B64(JsonSerializer.Serialize(new {
             folder = profile.Folder, action, component, enabled,
             componentHash = snapshot?.ComponentHash, settingsHash = snapshot?.SettingsHash,
-            args, data = bytes != null ? Convert.ToBase64String(bytes) : settings == null ? null : B64(settings)
+            args, bundle, data = bytes != null ? Convert.ToBase64String(bytes) : settings == null ? null : B64(settings)
         }));
         // All shell parameters are fixed text or base64, not user-controlled shell syntax.
         // Use the Windows OpenSSH known_hosts file, never bypass host verification.
@@ -211,6 +251,21 @@ print(json.dumps(out,ensure_ascii=True))
         if (new FileInfo(path).Length is <= 0 or > 2097152)
             throw new InvalidOperationException("Component file must be between 1 byte and 2 MB.");
         return await RunAsync<string>("import",Path.GetFileName(path),bytes:await File.ReadAllBytesAsync(path));
+    }
+    public async Task<string> DeployAbilitiesAsync(string checkout)
+    {
+        var files = new System.Collections.Generic.Dictionary<string,string> {
+            ["Runemage.js"] = Path.Combine(checkout,"server","abilities","Runemage.js"),
+            ["Practicedummy.js"] = Path.Combine(checkout,"server","research","Practicedummy-world-trainer.js"),
+            ["15-RebornWorldTrainer.json"] = Path.Combine(checkout,"server","research","15-RebornWorldTrainer.json")
+        };
+        var bundle = new System.Collections.Generic.Dictionary<string,string>();
+        foreach (var entry in files)
+        {
+            if (new FileInfo(entry.Value).Length is <= 0 or > 2097152) throw new InvalidOperationException("Invalid deployment source: "+entry.Key);
+            bundle[entry.Key] = Convert.ToBase64String(await File.ReadAllBytesAsync(entry.Value));
+        }
+        return await RunAsync<string>("deploy",bundle:bundle);
     }
     public Task<string> ReloadAsync() => RunAsync<string>("reload");
     public Task<string> StartAsync() => RunAsync<string>("start");
