@@ -1609,6 +1609,7 @@
                             <TextBlock Text="SERVER CONSOLE" Style="{StaticResource Eyebrow}"/>
                             <TextBlock Text="Game + API output" FontSize="17"
                                        FontWeight="SemiBold" Margin="0,7,0,0"/>
+                            <TextBox x:Name="ConsoleFilterText" ToolTip="Filter recent logs (case insensitive)" TextChanged="ConsoleFilter_Changed" Width="210" HorizontalAlignment="Left" Margin="0,8,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <CheckBox x:Name="ConsoleAutoRefreshCheck" Content="Auto-refresh"
