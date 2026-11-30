@@ -1,0 +1,172 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace OrbusRebornManager;
+
+public sealed record RemoteServerProfile(string Host, string User, string KeyPath, string Folder);
+public sealed record RemoteModSnapshot(string Manifest, string? Settings, string ComponentHash, string? SettingsHash);
+
+public sealed class RemoteServerService
+{
+    private readonly RemoteServerProfile profile;
+    public RemoteServerService(RemoteServerProfile profile)
+    {
+        if (!Regex.IsMatch(profile.Host, @"\A[A-Za-z0-9][A-Za-z0-9.-]{0,252}\z") ||
+            !Regex.IsMatch(profile.User, @"\A[a-z_][a-z0-9_-]{0,31}\z") ||
+            string.IsNullOrWhiteSpace(profile.Folder) || profile.Folder.Length > 512 ||
+            !File.Exists(profile.KeyPath))
+            throw new InvalidOperationException("Enter a host, SSH username, existing private key and remote server folder.");
+        this.profile = profile;
+    }
+
+    private const string Script = """
+import sys, json, base64, pathlib, hashlib, subprocess, os, tempfile, fcntl, re
+q=json.loads(base64.b64decode(sys.argv[1]))
+root=pathlib.Path(q['folder']).expanduser()
+if not root.is_absolute() or not (root/'docker-compose.yml').is_file() or not (root/'content').is_dir():
+    raise ValueError('Remote folder is not an Orbus server checkout')
+active=root/'mods'/'components'
+disabled=root/'.orbusmanager'/'disabled-components'
+def check(p):
+    if p.is_symlink() or p.parent.is_symlink() or p.parent.parent.is_symlink():
+        raise ValueError('Linked component paths are not supported')
+    return p
+def read(p,limit):
+    check(p)
+    if not p.exists(): return None
+    if not p.is_file() or p.stat().st_size>limit: raise ValueError('Invalid file or size')
+    return p.read_bytes()
+def digest(b): return None if b is None else hashlib.sha256(b).hexdigest()
+def name(s,pat):
+    if not isinstance(s,str) or not re.fullmatch(pat,s): raise ValueError('Invalid filename')
+    return s
+def manifest(b):
+    return next((l for l in b.decode('utf-8-sig').splitlines()[:32] if l.startswith('// @orbus-server-mod ')), '')
+def compose(*args):
+    result=subprocess.run(['sudo','-n','docker','compose','-f',str(root/'docker-compose.yml'),*args],cwd=root,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=150)
+    if result.returncode: raise RuntimeError((result.stderr or result.stdout)[-2000:])
+    return result.stdout
+def atomic(p,data):
+    fd,tmp=tempfile.mkstemp(dir=p.parent,prefix='.rm-')
+    try:
+        with os.fdopen(fd,'wb') as f: f.write(data); f.flush(); os.fsync(f.fileno())
+        os.replace(tmp,p)
+    finally:
+        if os.path.exists(tmp): os.unlink(tmp)
+action=q['action']
+if action=='status': out=compose('ps','-a')
+elif action=='start': out=compose('up','-d')
+elif action=='stop': out=compose('stop')
+elif action=='restart': out=compose('restart','game','api')
+elif action=='logs': out=compose('logs','--no-color','--timestamps','--tail','250','game','api')
+elif action=='list':
+    out=[]
+    for folder,enabled in [(active,True),(disabled,False)]:
+        check(folder)
+        if not folder.exists(): continue
+        for p in sorted(folder.glob('*.js')):
+            if not re.fullmatch(r'[A-Za-z0-9_.-]{1,100}\.js',p.name): continue
+            b=read(p,2097152)
+            out.append({'FileName':p.name,'Enabled':enabled,'HasSettings':enabled and bool(manifest(b))})
+elif action in ('read','save','toggle'):
+    n=name(q['component'],r'[A-Za-z0-9_.-]{1,100}\.js')
+    p=check(active/n)
+    if action=='toggle':
+        src,dst=(p,check(disabled/n)) if q['enabled'] else (check(disabled/n),p)
+        if read(src,2097152) is None or dst.exists(): raise ValueError('Component state changed; refresh')
+        dst.parent.mkdir(parents=True,exist_ok=True)
+        # link fails rather than overwriting an unexpected destination
+        os.link(src,dst); src.unlink()
+        out='Component moved. Restart required.'
+    else:
+        b=read(p,2097152)
+        if b is None: raise ValueError('Component is no longer enabled')
+        line=manifest(b)
+        if not line or len(line)>65536: raise ValueError('Invalid manifest')
+        m=json.loads(line[len('// @orbus-server-mod '):])
+        sf=name(m['settingsFile'],r'[A-Za-z][A-Za-z0-9_.-]{0,79}\.settings\.json')
+        if sf!=m['id']+'.settings.json': raise ValueError('Invalid settings path')
+        dest=check(active/sf)
+        old=read(dest,65536)
+        if action=='read':
+            out={'Manifest':line,'Settings':None if old is None else old.decode('utf-8-sig'),'ComponentHash':digest(b),'SettingsHash':digest(old)}
+        else:
+            lock=check(active/'.rm-settings.lock')
+            with os.fdopen(os.open(lock,os.O_CREAT|os.O_NOFOLLOW|os.O_WRONLY,0o600),'w') as f:
+                fcntl.flock(f,fcntl.LOCK_EX)
+                b=read(p,2097152); old=read(dest,65536)
+                if digest(b)!=q['componentHash'] or digest(old)!=q['settingsHash']: raise ValueError('Remote settings or mod changed; reopen settings')
+                data=base64.b64decode(q['data'],validate=True)
+                if len(data)>65536 or not isinstance(json.loads(data),dict): raise ValueError('Invalid settings data')
+                if old is not None:
+                    backup=root/'.orbusmanager'/'backups'/'remote-settings'
+                    check(backup)
+                    backup.mkdir(parents=True,exist_ok=True)
+                    fd,tmp=tempfile.mkstemp(dir=backup,prefix=sf+'-')
+                    with os.fdopen(fd,'wb') as f2: f2.write(old)
+                atomic(dest,data)
+                out='Settings saved'
+else: raise ValueError('Unknown action')
+print(json.dumps(out,ensure_ascii=True))
+""";
+
+    private static string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
+    private async Task<T> RunAsync<T>(string action, string? component = null,
+        bool enabled = false, RemoteModSnapshot? snapshot = null, string? settings = null)
+    {
+        string payload = B64(JsonSerializer.Serialize(new {
+            folder = profile.Folder, action, component, enabled,
+            componentHash = snapshot?.ComponentHash, settingsHash = snapshot?.SettingsHash,
+            data = settings == null ? null : B64(settings)
+        }));
+        // All shell parameters are fixed text or base64, not user-controlled shell syntax.
+        // Use the Windows OpenSSH known_hosts file, never bypass host verification.
+        string remote = "python3 -c 'import base64;exec(base64.b64decode(\"" +
+            B64(Script) + "\"))' '" + payload + "'";
+        using var process = new Process { StartInfo = new ProcessStartInfo {
+            FileName = "ssh.exe", UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            RedirectStandardInput = true, StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        }};
+        foreach (string arg in new[] { "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+            "-o", "IdentitiesOnly=yes", "-o", "ConnectTimeout=8", "-i", profile.KeyPath,
+            profile.User+"@"+profile.Host, remote })
+            process.StartInfo.ArgumentList.Add(arg);
+        if (!process.Start()) throw new InvalidOperationException("Could not start Windows OpenSSH.");
+        process.StandardInput.Close();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(175));
+        try { await process.WaitForExitAsync(cts.Token); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree:true); } catch { }
+            throw new TimeoutException("SSH timed out. Refresh to confirm the actual remote state.");
+        }
+        string output = await stdout, error = await stderr;
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException("SSH operation failed: " +
+                error.Trim()[..Math.Min(error.Trim().Length,2000)] +
+                "\nVerify SSH in PowerShell first (including the host key).");
+        return JsonSerializer.Deserialize<T>(output) ??
+            throw new InvalidOperationException("Invalid remote response.");
+    }
+
+    public Task<string> StatusAsync() => RunAsync<string>("status");
+    public Task<string> StartAsync() => RunAsync<string>("start");
+    public Task<string> StopAsync() => RunAsync<string>("stop");
+    public Task<string> RestartAsync() => RunAsync<string>("restart");
+    public Task<string> LogsAsync() => RunAsync<string>("logs");
+    public Task<ServerComponentRow[]> ListAsync() => RunAsync<ServerComponentRow[]>("list");
+    public Task<RemoteModSnapshot> ReadAsync(string file) => RunAsync<RemoteModSnapshot>("read",file);
+    public Task<string> ToggleAsync(ServerComponentRow row) => RunAsync<string>("toggle",row.FileName,row.Enabled);
+    public Task<string> SaveAsync(string file, RemoteModSnapshot snapshot, string settings) =>
+        RunAsync<string>("save",file,snapshot:snapshot,settings:settings);
+}
