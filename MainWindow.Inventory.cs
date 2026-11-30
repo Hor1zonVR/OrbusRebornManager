@@ -257,6 +257,7 @@ public partial class MainWindow
     {
         ++_characterRequest;
         _inventoryAll.Clear();
+        if (MalformedInventoryRecoveryPanel != null) MalformedInventoryRecoveryPanel.Visibility = Visibility.Collapsed;
         VisibleInventorySlots.Clear();
         CharacterProgression.Clear();
         VisibleClassProgress.Clear();
@@ -287,6 +288,7 @@ public partial class MainWindow
         int request = ++_characterRequest;
         string name = _chosenPlayer.Name;
         CharacterInventoryStatusText.Text = "Reading saved character inventory and progression…";
+        MalformedInventoryRecoveryPanel.Visibility = Visibility.Collapsed;
         VisibleInventorySlots.Clear();
         CharacterProgression.Clear();
         VisibleClassProgress.Clear();
@@ -301,6 +303,8 @@ public partial class MainWindow
             var lookup = _allPlayerItems.ToDictionary(i => i.Id);
             for (int i = 0; i < result.SerializedSlots.Count; i++)
                 _inventoryAll.Add(OrbusInventorySlot.Parse(i, result.SerializedSlots[i], lookup));
+            MalformedInventoryRecoveryPanel.Visibility = result.SerializedSlots.Any(ServerEquipmentInstanceWriter.IsMalformedOuterEntry)
+                ? Visibility.Visible : Visibility.Collapsed;
             _slotPage = 0;
             RefreshInventoryPage();
             foreach (var item in ServerClassProgress.Read(result.Progression))
