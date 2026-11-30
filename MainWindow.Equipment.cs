@@ -34,7 +34,7 @@ public partial class MainWindow
         PlayerPrepareGearButton.IsEnabled = allowed;
         GiveExperimentalGearButton.IsEnabled = allowed && GearSafetyOptInCheck.IsChecked == true;
         GearPreviewButton.IsEnabled = allowed;
-        UndoEquipmentTestButton.IsEnabled = !IsRemoteSelected && _chosenPlayer != null &&
+        UndoEquipmentTestButton.IsEnabled = _chosenPlayer != null &&
             !_equipmentGrantBusy && !_giftBusy && !_playerBusy;
         bool gear = CanGenerateEquipment(_selectedCatalogItem) && _chosenPlayer != null;
         GearEditorPanel.Visibility = gear ? Visibility.Visible : Visibility.Collapsed;
@@ -272,7 +272,7 @@ public partial class MainWindow
                 metadata, after.SerializedSlots, remote);
 
             GearGiftStatusText.Text = $"Saved equipment metadata verified at slot {verifiedSlot}. " +
-                $"Rollback journal: {journalFile}\nCheck the game and LOG OUT. Remote rollback UI is not enabled yet.";
+                $"Rollback journal: {journalFile}\nCheck the game and LOG OUT. Use Undo if needed while logged out.";
             Log($"Guarded equipment test: {item.Name} lvl {itemLevel} +{plus}, slot {verifiedSlot}.");
             await LoadCharacterSnapshotAsync();
             MessageBox.Show(this,
@@ -300,10 +300,13 @@ public partial class MainWindow
     private async void UndoEquipmentTest_Click(object sender, RoutedEventArgs e)
     {
         if (_equipmentGrantBusy || _giftBusy || _chosenPlayer is not { } character) return;
-        string? folder = ServerFolder();
+        string? folder = ServerTarget();
         if (folder == null) return;
         try
         {
+            var profile = folder == RemoteCardKey ? ReadRemoteProfile() ?? throw new InvalidOperationException("Remote profile missing.") : null;
+            var remote = profile == null ? null : new RemoteServerService(profile);
+            string identity = profile == null ? Path.GetFullPath(folder) : "ssh://" + profile.User + "@" + profile.Host + "/" + profile.Folder;
             string testDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "OrbusRebornManager", "equipment-tests");
@@ -318,8 +321,7 @@ public partial class MainWindow
             var record = json.RootElement;
             if (record.GetProperty("operation").GetString() != "guarded-equipment-test-v2" ||
                 record.GetProperty("characterName").GetString() != character.Name ||
-                !string.Equals(System.IO.Path.GetFullPath(record.GetProperty("serverFolder").GetString() ?? ""),
-                    System.IO.Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase))
+                !string.Equals(record.GetProperty("serverFolder").GetString(), identity, profile == null ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 throw new InvalidOperationException("The journal is for another character or server.");
             int slot = record.GetProperty("slot").GetInt32();
             int itemId = record.GetProperty("itemId").GetInt32();
@@ -331,7 +333,7 @@ public partial class MainWindow
                 throw new InvalidOperationException("That journal doesn't describe a safe, new single-item grant.");
             if (character.Online == true)
                 throw new InvalidOperationException("The character appears online. Log out before undoing a test.");
-            var current = await _characterInspector.ReadAsync(folder, character.Name);
+            var current = await _characterInspector.ReadAsync(folder, character.Name, remote);
             if (!string.Equals(_selectedServerPath, folder, StringComparison.OrdinalIgnoreCase) ||
                 _chosenPlayer?.Name != character.Name)
                 throw new InvalidOperationException("Character selection changed while checking the journal.");
@@ -359,12 +361,12 @@ public partial class MainWindow
             {
                 operation = "pre-equipment-test-undo",
                 timestampUtc = DateTime.UtcNow,
-                characterName = character.Name, serverFolder = folder,
+                characterName = character.Name, serverFolder = identity,
                 sourceJournal = System.IO.Path.GetFileName(picker.FileName),
                 originalInventory = current.SerializedSlots
             }, new JsonSerializerOptions { WriteIndented = true }));
             await _giftRollback.RevertOneAsync(folder, character.Name, slot, itemId,
-                original, expected, current.SerializedSlots);
+                original, expected, current.SerializedSlots, remote);
             await LoadCharacterSnapshotAsync();
             GearGiftStatusText.Text = $"Verified one-slot equipment test undo at slot {slot+1}. " +
                 $"Current inventory was backed up to {recoverySnapshot}";
