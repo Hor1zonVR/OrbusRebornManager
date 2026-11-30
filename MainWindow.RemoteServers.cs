@@ -12,6 +12,23 @@ public partial class MainWindow
 {
     private void RemoteServer_Click(object sender, RoutedEventArgs e)
     {
+        try { ShowRemoteServerWindow(); }
+        catch (Exception ex)
+        {
+            string message = ex.ToString();
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrbusRebornManager");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "remote-server-errors.log"), DateTime.UtcNow.ToString("O") + Environment.NewLine + message + Environment.NewLine);
+            }
+            catch { }
+            MessageBox.Show(this, message, "Remote server could not open", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ShowRemoteServerWindow()
+    {
         string profilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "OrbusRebornManager", "remote-server.json");
         RemoteServerProfile? saved = null;
@@ -49,8 +66,12 @@ public partial class MainWindow
         var browse = new Button { Content = "Browse key…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0,5,0,4), Padding = new Thickness(10,4,10,4) };
         profileFields.Children.Add(browse);
         browse.Click += (_, _) => {
-            var d = new OpenFileDialog { Title = "Select your local private SSH key", Filter = "All files|*.*" };
-            if (d.ShowDialog(window) == true) key.Text = d.FileName;
+            try
+            {
+                var d = new OpenFileDialog { Title = "Select your local private SSH key", Filter = "All files|*.*" };
+                if (d.ShowDialog(window) == true) key.Text = d.FileName;
+            }
+            catch (Exception ex) { MessageBox.Show(window, ex.Message, "Could not select SSH key"); }
         };
 
         var buttons = new WrapPanel { Margin = new Thickness(0,8,0,8) };
@@ -76,11 +97,12 @@ public partial class MainWindow
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         panel.Children.Add(body);
-        var list = new ListView();
-        var columns = new GridView();
-        columns.Columns.Add(new GridViewColumn { Header = "Installed component", DisplayMemberBinding = new System.Windows.Data.Binding("FileName"), Width = 260 });
-        columns.Columns.Add(new GridViewColumn { Header = "Status", DisplayMemberBinding = new System.Windows.Data.Binding("Status"), Width = 330 });
-        list.View = columns;
+        var list = new ListBox
+        {
+            DisplayMemberPath = nameof(ServerComponentRow.DisplayName),
+            Background = (System.Windows.Media.Brush)FindResource("CardBrush"),
+            Foreground = Foreground
+        };
         body.Children.Add(list);
         var modButtons = new WrapPanel { Margin = new Thickness(0,6,0,6) };
         Grid.SetRow(modButtons, 1); body.Children.Add(modButtons);
