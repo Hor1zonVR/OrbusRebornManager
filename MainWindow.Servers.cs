@@ -281,7 +281,7 @@ public partial class MainWindow
             ?? System.IO.Path.GetFileName(_selectedServerPath);
         SelectedServerPathText.Text = IsRemoteSelected ? "SSH · " + ReadRemoteProfile()?.Host + " · " + ReadRemoteProfile()?.Folder : _selectedServerPath;
         ServerPlayersTabButton.IsEnabled = true;
-        WorldTabButton.IsEnabled = !IsRemoteSelected;
+        WorldTabButton.IsEnabled = true;
         ExportFullServerLogsButton.IsEnabled = !IsRemoteSelected;
         OpenLocalServerFolderButton.IsEnabled = !IsRemoteSelected;
         ImportLocalServerComponentButton.IsEnabled = true;
@@ -300,7 +300,6 @@ public partial class MainWindow
 
     private void ShowServerTab(string tab)
     {
-        if (IsRemoteSelected && tab == "world") tab = "overview";
         _serverTab = tab;
         ServerOverviewTab.Visibility = tab == "overview" ? Visibility.Visible : Visibility.Collapsed;
         ServerPlayersTab.Visibility = tab == "players" ? Visibility.Visible : Visibility.Collapsed;
