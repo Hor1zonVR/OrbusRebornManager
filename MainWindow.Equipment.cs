@@ -29,14 +29,14 @@ public partial class MainWindow
     private void RefreshEquipmentControls()
     {
         if (PlayerPrepareGearButton == null || GearEditorPanel == null || GearArmorField == null || GearAttackField == null || GiveExperimentalGearButton == null || GearSafetyOptInCheck == null || GearPreviewButton == null || UndoEquipmentTestButton == null) return;
-        bool allowed = CanGenerateEquipment(_selectedCatalogItem) &&
+        bool allowed = !IsRemoteSelected && CanGenerateEquipment(_selectedCatalogItem) &&
                        _chosenPlayer != null && !_equipmentGrantBusy && !_giftBusy && !_playerBusy;
         PlayerPrepareGearButton.IsEnabled = allowed;
         GiveExperimentalGearButton.IsEnabled = allowed && GearSafetyOptInCheck.IsChecked == true;
         GearPreviewButton.IsEnabled = allowed;
-        UndoEquipmentTestButton.IsEnabled = _chosenPlayer != null &&
+        UndoEquipmentTestButton.IsEnabled = !IsRemoteSelected && _chosenPlayer != null &&
             !_equipmentGrantBusy && !_giftBusy && !_playerBusy;
-        bool gear = CanGenerateEquipment(_selectedCatalogItem) && _chosenPlayer != null;
+        bool gear = !IsRemoteSelected && CanGenerateEquipment(_selectedCatalogItem) && _chosenPlayer != null;
         GearEditorPanel.Visibility = gear ? Visibility.Visible : Visibility.Collapsed;
         PlayerGiftButton.Visibility = gear ? Visibility.Collapsed : Visibility.Visible;
         GearArmorField.Visibility = gear && !IsWeapon(_selectedCatalogItem) ? Visibility.Visible : Visibility.Collapsed;
