@@ -27,6 +27,7 @@ public sealed class ServerPlayerDirectoryResult
     public string PresenceSource { get; init; } = "";
     public string Diagnostic { get; init; } = "";
     public bool PresenceVerified { get; init; }
+    public int? OnlineCount { get; init; }
 }
 public sealed class ServerPlayerService
 {
@@ -265,6 +266,7 @@ public sealed class ServerPlayerService
         // The documented /serverinfo may not include character names: in that case
         // presence is UNKNOWN, not falsely reported Offline.
         HashSet<string>? online = null;
+        int? onlineCount = null;
         string presenceSource = "Live named-player list not exposed by this server version";
         try
         {
@@ -275,6 +277,8 @@ public sealed class ServerPlayerService
             var root = doc.RootElement;
             if (root.ValueKind == JsonValueKind.Object)
             {
+                if (root.TryGetProperty("playersOnline", out var count) && count.ValueKind == JsonValueKind.Number && count.TryGetInt32(out int total) && total >= 0)
+                    onlineCount = total;
                 foreach (string key in new[] {"onlinePlayers", "playersOnline", "connectedPlayers", "online_players", "activePlayers"})
                 {
                     if (!root.TryGetProperty(key, out var arr) || arr.ValueKind != JsonValueKind.Array) continue;
@@ -317,6 +321,7 @@ public sealed class ServerPlayerService
             HistorySource = historySource,
             PresenceSource = presenceSource,
             PresenceVerified = online != null,
+            OnlineCount = online?.Count ?? onlineCount,
             Diagnostic = string.Join("\n", diagnostics)
         };
     }
