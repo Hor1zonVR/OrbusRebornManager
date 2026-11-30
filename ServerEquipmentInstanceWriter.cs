@@ -165,7 +165,7 @@ public sealed class ServerEquipmentInstanceWriter
         System.Text.RegularExpressions.Regex.IsMatch(raw ?? "", @"^[0-9]+%[0-9]+%");
 
     public async Task<int> PatchGrantedSlotAsync(string serverPath, string name, int itemId,
-        int slot, string beforeRaw, string metadata, IReadOnlyList<string> expectedInventory)
+        int slot, string beforeRaw, string metadata, IReadOnlyList<string> expectedInventory, RemoteServerService? remote = null)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 80 || name.Any(char.IsControl))
             throw new InvalidOperationException("Select a valid character.");
@@ -176,11 +176,11 @@ public sealed class ServerEquipmentInstanceWriter
         using (var parsed = JsonDocument.Parse(metadata))
             if (parsed.RootElement.ValueKind != JsonValueKind.Object)
                 throw new InvalidOperationException("Equipment metadata must be an object.");
-        string output = await _host.ComposeAsync(serverPath, 30000,
-            "exec", "-T", "api", "node", "-e", PatchJs,
+        string[] args = { "exec", "-T", "api", "node", "-e", PatchJs,
             name, itemId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             slot.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            beforeRaw, metadata, Fingerprint(expectedInventory));
+            beforeRaw, metadata, Fingerprint(expectedInventory) };
+        string output = remote == null ? await _host.ComposeAsync(serverPath, 30000, args) : await remote.QueryCharacterAsync(args);
         string? line = output.Split('\n').LastOrDefault(x =>
             x.StartsWith("ORBUS_EQUIPMENT_PATCH:", StringComparison.Ordinal));
         if (line == null)
