@@ -67,6 +67,33 @@ elif action=='stop': out=compose('stop')
 elif action=='restart': out=compose('restart','game','api')
 elif action=='reload': out=compose('restart','game')
 elif action=='logs': out=compose('logs','--no-color','--timestamps','--tail','180','game','api')
+elif action=='query':
+    args=q['args']
+    if not isinstance(args,list) or len(args)<6 or args[:4]!=['exec','-T','api','node'] or args[4]!='-e' or not all(isinstance(a,str) for a in args):
+        raise ValueError('Invalid character query')
+    out=compose(*args)
+elif action=='serverinfo':
+    out=compose('exec','-T','api','curl','-fsS','--max-time','9','http://localhost:3000/serverinfo')
+elif action=='catalog':
+    b=read(root/'content'/'items'/'item-serverdata.txt',16777216)
+    if b is None: raise ValueError('Item catalogue not found')
+    out=b.decode('utf-8-sig')
+elif action=='import':
+    n=name(q['component'],r'[A-Za-z0-9_.-]{1,100}\.js')
+    p=check(active/n)
+    other=check(disabled/n)
+    if p.exists() or other.exists(): raise ValueError('Component already installed; no overwrite')
+    data=base64.b64decode(q['data'],validate=True)
+    if not 0<len(data)<=2097152: raise ValueError('Invalid component size')
+    active.mkdir(parents=True,exist_ok=True)
+    fd,tmp=tempfile.mkstemp(dir=active,prefix='.rm-import-')
+    try:
+        with os.fdopen(fd,'wb') as f: f.write(data); f.flush(); os.fsync(f.fileno())
+        os.chmod(tmp,0o644)
+        os.link(tmp,p)
+    finally:
+        os.unlink(tmp)
+    out='Component imported. Restart game to load it.'
 elif action=='list':
     out=[]
     for folder,enabled in [(active,True),(disabled,False)]:
@@ -120,12 +147,13 @@ print(json.dumps(out,ensure_ascii=True))
 
     private static string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
     private async Task<T> RunAsync<T>(string action, string? component = null,
-        bool enabled = false, RemoteModSnapshot? snapshot = null, string? settings = null)
+        bool enabled = false, RemoteModSnapshot? snapshot = null, string? settings = null,
+        string[]? args = null, byte[]? bytes = null)
     {
         string payload = B64(JsonSerializer.Serialize(new {
             folder = profile.Folder, action, component, enabled,
             componentHash = snapshot?.ComponentHash, settingsHash = snapshot?.SettingsHash,
-            data = settings == null ? null : B64(settings)
+            args, data = bytes != null ? Convert.ToBase64String(bytes) : settings == null ? null : B64(settings)
         }));
         // All shell parameters are fixed text or base64, not user-controlled shell syntax.
         // Use the Windows OpenSSH known_hosts file, never bypass host verification.
@@ -166,6 +194,15 @@ print(json.dumps(out,ensure_ascii=True))
     }
 
     public async Task<ServerHostStatus> GetStatusAsync() => ServerHostService.ParseStatusOutput(await RunAsync<string>("status"));
+    public Task<string> QueryCharacterAsync(params string[] args) => RunAsync<string>("query", args: args);
+    public Task<string> ServerInfoAsync() => RunAsync<string>("serverinfo");
+    public Task<string> CatalogAsync() => RunAsync<string>("catalog");
+    public async Task<string> ImportAsync(string path)
+    {
+        if (new FileInfo(path).Length is <= 0 or > 2097152)
+            throw new InvalidOperationException("Component file must be between 1 byte and 2 MB.");
+        return await RunAsync<string>("import",Path.GetFileName(path),bytes:await File.ReadAllBytesAsync(path));
+    }
     public Task<string> ReloadAsync() => RunAsync<string>("reload");
     public Task<string> StartAsync() => RunAsync<string>("start");
     public Task<string> StopAsync() => RunAsync<string>("stop");
