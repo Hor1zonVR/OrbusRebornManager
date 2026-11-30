@@ -20,7 +20,7 @@ public partial class MainWindow
 
     private async Task LoadPlayersAsync()
     {
-        string? folder = ServerFolder(false);
+        string? folder = ServerTarget(false);
         if (folder == null || _playerBusy) return;
         int request = ++_playerRequest;
         _playerBusy = true;
@@ -28,7 +28,9 @@ public partial class MainWindow
         PlayerDirectoryInfoText.Text = "Loading character history and checking live presence…";
         try
         {
-            var result = await _serverPlayerService.LoadAsync(folder);
+            var profile = folder == RemoteCardKey ? ReadRemoteProfile() : null;
+            var remote = profile == null ? null : new RemoteServerService(profile);
+            var result = await _serverPlayerService.LoadAsync(folder, remote, profile == null ? null : profile.User + "@" + profile.Host + ":" + profile.Folder);
             if (request != _playerRequest ||
                 !string.Equals(folder, _selectedServerPath, StringComparison.OrdinalIgnoreCase))
                 return;
@@ -48,7 +50,10 @@ public partial class MainWindow
             else ClearPlayerSelection();
             try
             {
-                _allPlayerItems = _serverPlayerService.ReadItems(folder);
+                var items = remote == null ? _serverPlayerService.ReadItems(folder) :
+                    _serverPlayerService.ParseItems(await remote.CatalogAsync());
+                if (request != _playerRequest || folder != _selectedServerPath) return;
+                _allPlayerItems = items;
                 RefreshItemGrid();
                 UpdateLocalIconStatus();
                 if (_chosenPlayer != null)
@@ -220,7 +225,7 @@ public partial class MainWindow
     private void UpdateGrantEnabled()
     {
         if (PlayerGiftButton == null) return;
-        PlayerGiftButton.IsEnabled = !_playerBusy && !_giftBusy && !_equipmentGrantBusy &&
+        PlayerGiftButton.IsEnabled = !IsRemoteSelected && !_playerBusy && !_giftBusy && !_equipmentGrantBusy &&
             _chosenPlayer != null && _selectedCatalogItem != null;
         RefreshEquipmentControls();
     }
