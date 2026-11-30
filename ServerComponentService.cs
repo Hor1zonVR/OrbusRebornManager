@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace OrbusRebornManager;
 
-public sealed record ServerComponentRow(string FileName, bool Enabled)
+public sealed record ServerComponentRow(string FileName, bool Enabled, bool HasSettings = false)
 {
     public string Status => Enabled ? "Enabled · server restart needed after changes" : "Disabled";
     public string ActionLabel => Enabled ? "Disable" : "Enable";
@@ -37,7 +37,7 @@ public sealed class ServerComponentService
         var entries = new List<ServerComponentRow>();
         if (Directory.Exists(active))
             entries.AddRange(Directory.GetFiles(active, "*.js", SearchOption.TopDirectoryOnly)
-                .Select(p => new ServerComponentRow(Path.GetFileName(p), true)));
+                .Select(p => new ServerComponentRow(Path.GetFileName(p), true, ServerModSettings.HasManifest(server, Path.GetFileName(p)))));
         if (Directory.Exists(inactive))
             entries.AddRange(Directory.GetFiles(inactive, "*.js", SearchOption.TopDirectoryOnly)
                 .Select(p => new ServerComponentRow(Path.GetFileName(p), false)));
