@@ -27,22 +27,23 @@ public partial class MainWindow
         }
     }
 
+    private const string RemoteCardKey = "remote:ssh";
+    private static string RemoteProfilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrbusRebornManager", "remote-server.json");
+    private RemoteServerProfile? ReadRemoteProfile()
+    {
+        try { return File.Exists(RemoteProfilePath) ? JsonSerializer.Deserialize<RemoteServerProfile>(File.ReadAllText(RemoteProfilePath)) : null; }
+        catch { return null; }
+    }
+    private bool IsRemoteSelected => _selectedServerPath == RemoteCardKey;
+    private RemoteServerService RemoteService()
+        => new(ReadRemoteProfile() ?? throw new InvalidOperationException("Add your remote server first."));
     private void ShowRemoteServerWindow()
     {
-        string profilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "OrbusRebornManager", "remote-server.json");
-        RemoteServerProfile? saved = null;
-        try
-        {
-            if (File.Exists(profilePath))
-                saved = JsonSerializer.Deserialize<RemoteServerProfile>(File.ReadAllText(profilePath));
-        }
-        catch { /* A broken saved profile should not prevent reconnecting. */ }
-
+        var saved = ReadRemoteProfile();
         var panel = new DockPanel { Margin = new Thickness(18) };
         var window = new Window {
-            Owner = this, Title = "Renewed Manager — Remote server", Content = panel,
-            Width = 900, Height = 730, MinWidth = 640, MinHeight = 540,
+            Owner = this, Title = "Add / edit remote server", Content = panel,
+            Width = 600, Height = 590, MinWidth = 500, MinHeight = 520,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Background, Foreground = Foreground, FontFamily = FontFamily
         };
@@ -63,7 +64,7 @@ public partial class MainWindow
         var user = Field("SSH username", saved?.User ?? "ubuntu");
         var folder = Field("Remote Orbus checkout", saved?.Folder ?? "~/reborn-server");
         var key = Field("Local SSH private key path", saved?.KeyPath ?? "");
-        var browse = new Button { Content = "Browse key…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0,5,0,4), Padding = new Thickness(10,4,10,4) };
+        var browse = new Button { Style = (Style)FindResource("PillButton"), Content = "Browse key…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0,5,0,4), Padding = new Thickness(10,4,10,4) };
         profileFields.Children.Add(browse);
         browse.Click += (_, _) => {
             try
@@ -74,125 +75,35 @@ public partial class MainWindow
             catch (Exception ex) { MessageBox.Show(window, ex.Message, "Could not select SSH key"); }
         };
 
-        var buttons = new WrapPanel { Margin = new Thickness(0,8,0,8) };
-        top.Children.Add(buttons);
-        Button ButtonFor(string title)
-        {
-            var b = new Button { Content = title, Padding = new Thickness(10,6,10,6), Margin = new Thickness(0,0,6,4) };
-            buttons.Children.Add(b);
-            return b;
-        }
-        var connect = ButtonFor("Connect");
-        var disconnect = ButtonFor("Disconnect");
-        var refresh = ButtonFor("Refresh");
-        var start = ButtonFor("Start");
-        var stop = ButtonFor("Stop");
-        var restart = ButtonFor("Restart game / API");
-        var logs = ButtonFor("Latest logs");
-        var status = new TextBlock { Text = "Not connected", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,4,0,8) };
+        var connect = new Button { Content = "Save and connect", Style = (Style)FindResource("PrimaryButton"), Margin = new Thickness(0,12,0,0) };
+        top.Children.Add(connect);
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,8,0,0) };
         top.Children.Add(status);
-
-        var body = new Grid();
-        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        panel.Children.Add(body);
-        var list = new ListBox
-        {
-            DisplayMemberPath = nameof(ServerComponentRow.DisplayName),
-            Background = (System.Windows.Media.Brush)FindResource("CardBrush"),
-            Foreground = Foreground
-        };
-        body.Children.Add(list);
-        var modButtons = new WrapPanel { Margin = new Thickness(0,6,0,6) };
-        Grid.SetRow(modButtons, 1); body.Children.Add(modButtons);
-        var configure = new Button { Content = "Configure selected mod", Padding = new Thickness(10,6,10,6), Margin = new Thickness(0,0,8,0) };
-        var toggle = new Button { Content = "Enable / disable selected mod", Padding = new Thickness(10,6,10,6) };
-        modButtons.Children.Add(configure); modButtons.Children.Add(toggle);
-        var output = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            FontFamily = new System.Windows.Media.FontFamily("Consolas"), Text = "Connect to view status and logs." };
-        Grid.SetRow(output,2); body.Children.Add(output);
-        RemoteServerService? remote = null;
         bool busy = false;
-        void State()
-        {
-            bool connected = remote != null;
-            profileFields.IsEnabled = !busy && !connected;
-            connect.IsEnabled = !busy && !connected;
-            disconnect.IsEnabled = !busy && connected;
-            foreach (var b in new[] {refresh,start,stop,restart,logs}) b.IsEnabled = !busy && connected;
-            list.IsEnabled = !busy && connected;
-            configure.IsEnabled = !busy && connected && list.SelectedItem is ServerComponentRow { Enabled:true, HasSettings:true };
-            toggle.IsEnabled = !busy && connected && list.SelectedItem is ServerComponentRow;
-        }
-        async Task Refresh()
-        {
-            if (remote == null) return;
-            output.Text = await remote.StatusAsync();
-            list.ItemsSource = await remote.ListAsync();
-        }
-        async Task Run(Func<Task> action)
+        window.Closing += (_, e) => { if (busy) e.Cancel = true; };
+        connect.Click += async (_, _) =>
         {
             if (busy) return;
-            busy = true; State();
-            try { await action(); }
-            catch (Exception ex) { status.Text = ex.Message; }
-            finally { busy = false; State(); }
-        }
-        list.SelectionChanged += (_, _) => State();
-        window.Closing += (_, args) => { if (busy) args.Cancel = true; };
-        connect.Click += async (_, _) => await Run(async () => {
-            var p = new RemoteServerProfile(host.Text.Trim(), user.Text.Trim(), key.Text.Trim(), folder.Text.Trim());
-            var candidate = new RemoteServerService(p);
-            string current = await candidate.StatusAsync();
-            var mods = await candidate.ListAsync();
-            remote = candidate;
-            output.Text = current;
-            list.ItemsSource = mods;
-            status.Text = "Connected · " + p.Host;
+            busy = true; connect.IsEnabled = false; profileFields.IsEnabled = false;
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(profilePath)!);
-                File.WriteAllText(profilePath, JsonSerializer.Serialize(p));
+                var p = new RemoteServerProfile(host.Text.Trim(), user.Text.Trim(), key.Text.Trim(), folder.Text.Trim());
+                var service = new RemoteServerService(p);
+                await service.GetStatusAsync();
+                Directory.CreateDirectory(Path.GetDirectoryName(RemoteProfilePath)!);
+                string tmp = RemoteProfilePath + ".new";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(p));
+                File.Move(tmp, RemoteProfilePath, true);
+                busy = false;
+                window.DialogResult = true;
             }
-            catch (Exception ex) { status.Text += " · Profile not saved: " + ex.Message; }
-        });
-        disconnect.Click += (_, _) => { remote = null; list.ItemsSource = null; output.Clear(); status.Text = "Not connected"; State(); };
-        refresh.Click += async (_, _) => await Run(async () => { await Refresh(); status.Text = "Refreshed"; });
-        start.Click += async (_, _) => await Run(async () => { await remote!.StartAsync(); await Refresh(); status.Text = "Start requested; status refreshed"; });
-        stop.Click += async (_, _) => {
-            if (MessageBox.Show(window,"Stop this remote server? Connected players will be disconnected.","Stop remote server",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-            await Run(async () => { await remote!.StopAsync(); await Refresh(); status.Text = "Stopped"; });
+            catch (Exception ex) { status.Text = ex.Message; }
+            finally { busy = false; connect.IsEnabled = true; profileFields.IsEnabled = true; }
         };
-        restart.Click += async (_, _) => {
-            if (MessageBox.Show(window,"Restart the remote game and API? Connected players will be disconnected.","Restart remote server",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-            await Run(async () => { await remote!.RestartAsync(); await Refresh(); status.Text = "Restart complete"; });
-        };
-        logs.Click += async (_, _) => await Run(async () => { output.Text = await remote!.LogsAsync(); output.ScrollToEnd(); status.Text = "Latest game/API logs"; });
-        toggle.Click += async (_, _) => {
-            if (list.SelectedItem is not ServerComponentRow row) return;
-            await Run(async () => { status.Text = await remote!.ToggleAsync(row); await Refresh(); });
-        };
-        configure.Click += async (_, _) => {
-            if (list.SelectedItem is not ServerComponentRow row || !row.Enabled) return;
-            await Run(async () => {
-                var service = remote!;
-                var snapshot = await service.ReadAsync(row.FileName);
-                var manifest = ServerModSettings.ParseManifestLine(snapshot.Manifest)
-                    ?? throw new InvalidOperationException("No valid component settings manifest.");
-                var original = ServerModSettings.ParseSettings(manifest, snapshot.Settings);
-                ShowServerSettingsDialog(window, manifest, original, async changes => {
-                    // Preserve fields not represented by the manifest, as the local editor does.
-                    var merged = new System.Collections.Generic.Dictionary<string,JsonElement>(original);
-                    foreach (var entry in changes) merged[entry.Key] = entry.Value.Clone();
-                    await service.SaveAsync(row.FileName, snapshot, JsonSerializer.Serialize(merged,
-                        new JsonSerializerOptions { WriteIndented = true }));
-                });
-                status.Text = "Settings editor closed";
-            });
-        };
-        State();
-        window.ShowDialog();
+        if (window.ShowDialog() == true)
+        {
+            RefreshServerCards();
+            OpenServerDetail(RemoteCardKey, "overview");
+        }
     }
 }
