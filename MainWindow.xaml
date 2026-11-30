@@ -1359,7 +1359,7 @@
                                             <StackPanel>
                                                 <TextBlock Text="EQUIPMENT SETTINGS"
                                                            Style="{StaticResource Eyebrow}" Margin="0,0,0,8"/>
-                                                <TextBlock Text="Set level and rank, then enter the actual stat. Authentic scaling is not yet verified."
+                                                <TextBlock Text="Choose level and rank. Stats calculate automatically from the CE equipment formula."
                                                            FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                            TextWrapping="Wrap" Margin="0,0,0,11"/>
                                                 <StackPanel Margin="0,0,0,12">
@@ -1367,13 +1367,13 @@
                                                     <DockPanel LastChildFill="True" Margin="0,5,0,9">
                                                         <TextBox x:Name="GearItemLevelText" Width="65" DockPanel.Dock="Right" Margin="10,0,0,0"
                                                                  Text="{Binding ElementName=GearItemLevelSlider, Path=Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus, StringFormat=F0}"/>
-                                                        <Slider x:Name="GearItemLevelSlider" Minimum="1" Maximum="100" Value="30" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                                                        <Slider x:Name="GearItemLevelSlider" Minimum="1" Maximum="100" Value="30" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="GearScaling_Changed"/>
                                                     </DockPanel>
                                                     <TextBlock Text="PLUS RANK" Style="{StaticResource Eyebrow}"/>
                                                     <DockPanel LastChildFill="True" Margin="0,5,0,12">
                                                         <TextBox x:Name="GearPlusLevelText" Width="65" DockPanel.Dock="Right" Margin="10,0,0,0"
                                                                  Text="{Binding ElementName=GearPlusLevelSlider, Path=Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus, StringFormat=F0}"/>
-                                                        <Slider x:Name="GearPlusLevelSlider" Minimum="0" Maximum="100" Value="0" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                                                        <Slider x:Name="GearPlusLevelSlider" Minimum="0" Maximum="100" Value="0" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="GearScaling_Changed"/>
                                                     </DockPanel>
                                                     <TextBlock Text="RARITY" Style="{StaticResource Eyebrow}" Margin="0,0,0,4"/>
                                                     <ComboBox x:Name="GearRarityCombo" SelectedIndex="1" MinHeight="37" Width="160" HorizontalAlignment="Left" Foreground="#16181C" Background="#E4E5E8">
@@ -1389,7 +1389,8 @@
                                                 <TextBox x:Name="GearAffixesText" Margin="0,0,0,10"
                                                          ToolTip="Known examples: pluscritdmg, plusdotdmg"
                                                          Text=""/>
-                                                <TextBlock Text="STATS · Leave blank to omit"
+                                                <CheckBox x:Name="GearAutoStatsCheck" IsChecked="True" Content="Calculate stats automatically" Foreground="{StaticResource TextBrush}" Checked="GearAutoStats_Changed" Unchecked="GearAutoStats_Changed" Margin="0,0,0,10"/>
+                                                <TextBlock Text="STATS"
                                                            Style="{StaticResource Eyebrow}" Margin="0,0,0,5"/>
                                                 <WrapPanel>
                                                     <StackPanel Width="111" Margin="0,0,10,9">
@@ -1405,7 +1406,7 @@
                                                         <TextBox x:Name="GearAttackText" ToolTip="Client InventoryItemMeta.attack field; stat scaling is experimental"/>
                                                     </StackPanel>
                                                 </WrapPanel>
-                                                <TextBlock Text="Level and + rank do not calculate attack or armour."
+                                                <TextBlock x:Name="GearScalingStatusText" Text="Stats are based on effective equipment level."
                                                            FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                            TextWrapping="Wrap" Margin="0,0,0,11"/>
                                                 <Button x:Name="GearPreviewButton" Content="Preview item metadata"
