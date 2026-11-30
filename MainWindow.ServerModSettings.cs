@@ -10,9 +10,28 @@ namespace OrbusRebornManager;
 
 public partial class MainWindow
 {
-    private void ConfigureServerComponent_Click(object sender, RoutedEventArgs e)
+    private async void ConfigureServerComponent_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: ServerComponentRow row } || !row.Enabled) return;
+        if (IsRemoteSelected)
+        {
+            try
+            {
+                var service = RemoteService();
+                var snapshot = await service.ReadAsync(row.FileName);
+                if (!IsRemoteSelected) return;
+                var manifest = ServerModSettings.ParseManifestLine(snapshot.Manifest) ?? throw new InvalidOperationException("No valid settings manifest.");
+                var original = ServerModSettings.ParseSettings(manifest, snapshot.Settings);
+                ShowServerSettingsDialog(this, manifest, original, async changes =>
+                {
+                    var merged = new Dictionary<string, JsonElement>(original);
+                    foreach (var entry in changes) merged[entry.Key] = entry.Value.Clone();
+                    await service.SaveAsync(row.FileName, snapshot, JsonSerializer.Serialize(merged, new JsonSerializerOptions { WriteIndented = true }));
+                });
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Remote server mod settings"); }
+            return;
+        }
         string? folder = ServerFolder();
         if (folder == null) return;
         try
@@ -83,8 +102,8 @@ public partial class MainWindow
                         : JsonSerializer.SerializeToElement(double.Parse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture)));
                 }
             }
-            var cancel = new Button { Content = "Cancel", Padding = new Thickness(15, 8, 15, 8), IsCancel = true };
-            var save = new Button { Content = "Save settings", Padding = new Thickness(15, 8, 15, 8), Margin = new Thickness(10, 0, 0, 0), IsDefault = true };
+            var cancel = new Button { Style = (Style)FindResource("PillButton"), Content = "Cancel", Padding = new Thickness(15, 8, 15, 8), IsCancel = true };
+            var save = new Button { Style = (Style)FindResource("PrimaryButton"), Content = "Save settings", Padding = new Thickness(15, 8, 15, 8), Margin = new Thickness(10, 0, 0, 0), IsDefault = true };
             actions.Children.Add(cancel);
             actions.Children.Add(save);
             save.Click += async (_, _) =>
