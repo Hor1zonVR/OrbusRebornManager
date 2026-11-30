@@ -27,7 +27,7 @@ public sealed class RemoteServerService
 
     private const string Script = """
 import sys, json, base64, pathlib, hashlib, subprocess, os, tempfile, fcntl, re
-q=json.loads(base64.b64decode(sys.argv[1]))
+q=json.loads(base64.b64decode(sys.stdin.read()))
 root=pathlib.Path(q['folder']).expanduser()
 if not root.is_absolute() or not (root/'docker-compose.yml').is_file() or not (root/'content').is_dir():
     raise ValueError('Remote folder is not an Orbus server checkout')
@@ -56,6 +56,7 @@ def atomic(p,data):
     fd,tmp=tempfile.mkstemp(dir=p.parent,prefix='.rm-')
     try:
         with os.fdopen(fd,'wb') as f: f.write(data); f.flush(); os.fsync(f.fileno())
+        os.chmod(tmp,0o644)
         os.replace(tmp,p)
     finally:
         if os.path.exists(tmp): os.unlink(tmp)
@@ -128,7 +129,7 @@ print(json.dumps(out,ensure_ascii=True))
         // All shell parameters are fixed text or base64, not user-controlled shell syntax.
         // Use the Windows OpenSSH known_hosts file, never bypass host verification.
         string remote = "python3 -c 'import base64;exec(base64.b64decode(\"" +
-            B64(Script) + "\"))' '" + payload + "'";
+            B64(Script) + "\"))'";
         using var process = new Process { StartInfo = new ProcessStartInfo {
             FileName = "ssh.exe", UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true,
@@ -140,11 +141,15 @@ print(json.dumps(out,ensure_ascii=True))
             profile.User+"@"+profile.Host, remote })
             process.StartInfo.ArgumentList.Add(arg);
         if (!process.Start()) throw new InvalidOperationException("Could not start Windows OpenSSH.");
-        process.StandardInput.Close();
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(175));
-        try { await process.WaitForExitAsync(cts.Token); }
+        try
+        {
+            await process.StandardInput.WriteAsync(payload.AsMemory(), cts.Token);
+            process.StandardInput.Close();
+            await process.WaitForExitAsync(cts.Token);
+        }
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree:true); } catch { }
