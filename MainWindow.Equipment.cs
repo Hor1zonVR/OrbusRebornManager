@@ -29,14 +29,14 @@ public partial class MainWindow
     private void RefreshEquipmentControls()
     {
         if (PlayerPrepareGearButton == null || GearEditorPanel == null || GearArmorField == null || GearAttackField == null || GiveExperimentalGearButton == null || GearSafetyOptInCheck == null || GearPreviewButton == null || UndoEquipmentTestButton == null) return;
-        bool allowed = !IsRemoteSelected && CanGenerateEquipment(_selectedCatalogItem) &&
+        bool allowed = CanGenerateEquipment(_selectedCatalogItem) &&
                        _chosenPlayer != null && !_equipmentGrantBusy && !_giftBusy && !_playerBusy;
         PlayerPrepareGearButton.IsEnabled = allowed;
         GiveExperimentalGearButton.IsEnabled = allowed && GearSafetyOptInCheck.IsChecked == true;
         GearPreviewButton.IsEnabled = allowed;
         UndoEquipmentTestButton.IsEnabled = !IsRemoteSelected && _chosenPlayer != null &&
             !_equipmentGrantBusy && !_giftBusy && !_playerBusy;
-        bool gear = !IsRemoteSelected && CanGenerateEquipment(_selectedCatalogItem) && _chosenPlayer != null;
+        bool gear = CanGenerateEquipment(_selectedCatalogItem) && _chosenPlayer != null;
         GearEditorPanel.Visibility = gear ? Visibility.Visible : Visibility.Collapsed;
         PlayerGiftButton.Visibility = gear ? Visibility.Collapsed : Visibility.Visible;
         GearArmorField.Visibility = gear && !IsWeapon(_selectedCatalogItem) ? Visibility.Visible : Visibility.Collapsed;
@@ -154,7 +154,7 @@ public partial class MainWindow
             _chosenPlayer is not { } character ||
             _selectedCatalogItem is not { } item || !CanGenerateEquipment(item))
             return;
-        string? folder = ServerFolder();
+        string? folder = ServerTarget();
         if (folder == null) return;
         string name = character.Name;
         string? backupPath = null;
@@ -163,6 +163,9 @@ public partial class MainWindow
         {
             if (character.Online == true)
                 throw new InvalidOperationException("The selected character is online. Fully log out before granting equipment.");
+            var profile = folder == RemoteCardKey ? ReadRemoteProfile() ?? throw new InvalidOperationException("Remote profile missing.") : null;
+            var remote = profile == null ? null : new RemoteServerService(profile);
+            string journalServer = profile == null ? folder : "ssh://" + profile.User + "@" + profile.Host + "/" + profile.Folder;
             string metadata = BuildGearMetadata();
             int itemLevel = int.Parse(GearItemLevelText.Text.Trim(), System.Globalization.CultureInfo.InvariantCulture);
             int plus = int.Parse(GearPlusLevelText.Text.Trim(), System.Globalization.CultureInfo.InvariantCulture);
@@ -183,7 +186,7 @@ public partial class MainWindow
             UpdateGrantEnabled();
             GearGiftStatusText.Text = "Backing up saved inventory before the admin grant…";
 
-            var before = await _characterInspector.ReadAsync(folder, name);
+            var before = await _characterInspector.ReadAsync(folder, name, remote);
             if (before.SerializedSlots.Count == 0 || before.SerializedSlots.Count >= 250)
                 throw new InvalidOperationException("Could not safely snapshot the complete saved inventory.");
             if (before.SerializedSlots.Any(ServerEquipmentInstanceWriter.IsMalformedOuterEntry))
@@ -198,13 +201,13 @@ public partial class MainWindow
                 "OrbusRebornManager", "inventory-backups");
             Directory.CreateDirectory(backupDirectory);
             string safeName = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes(folder + "|" + name)))[..20];
+                System.Text.Encoding.UTF8.GetBytes(journalServer + "|" + name)))[..20];
             backupPath = Path.Combine(backupDirectory, safeName + "-" +
                 DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff") + ".json");
             await File.WriteAllTextAsync(backupPath, JsonSerializer.Serialize(new
             {
                 timestampUtc = DateTime.UtcNow,
-                serverFolder = folder,
+                serverFolder = journalServer,
                 characterName = name,
                 operation = "pre-experimental-equipment-grant",
                 requestedItemId = item.Id,
@@ -214,8 +217,8 @@ public partial class MainWindow
 
             GearGiftStatusText.Text = "Sending standard admin grant; then locating the changed saved slot…";
             adminGrantIssued = true;
-            await _serverPlayerService.GiveItemAsync(folder, name, item.Id);
-            var after = await _characterInspector.ReadAsync(folder, name);
+            await _serverPlayerService.GiveItemAsync(folder, name, item.Id, remote);
+            var after = await _characterInspector.ReadAsync(folder, name, remote);
             if (!string.Equals(_selectedServerPath, folder, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(_chosenPlayer?.Name, name, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Selected server or character changed during the gift.");
@@ -257,7 +260,7 @@ public partial class MainWindow
             {
                 operation = "guarded-equipment-test-v2",
                 timestampUtc = DateTime.UtcNow,
-                serverFolder = folder, characterName = name,
+                serverFolder = journalServer, characterName = name,
                 itemId = item.Id, itemName = item.Name, slot = changedSlot,
                 originalEmptySlot = before.SerializedSlots[changedSlot],
                 expectedGeneratedItem = finalRaw, preGrantBackupFile = backupPath
@@ -266,10 +269,10 @@ public partial class MainWindow
             GearGiftStatusText.Text = "Applying a single saved-item metadata change…";
             int verifiedSlot = await _equipmentWriter.PatchGrantedSlotAsync(
                 folder, name, item.Id, changedSlot, after.SerializedSlots[changedSlot],
-                metadata, after.SerializedSlots);
+                metadata, after.SerializedSlots, remote);
 
             GearGiftStatusText.Text = $"Saved equipment metadata verified at slot {verifiedSlot}. " +
-                $"Rollback journal: {journalFile}\nCheck the game, LOG OUT, then test Undo if needed.";
+                $"Rollback journal: {journalFile}\nCheck the game and LOG OUT. Remote rollback UI is not enabled yet.";
             Log($"Guarded equipment test: {item.Name} lvl {itemLevel} +{plus}, slot {verifiedSlot}.");
             await LoadCharacterSnapshotAsync();
             MessageBox.Show(this,
