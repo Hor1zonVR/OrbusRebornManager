@@ -1130,6 +1130,12 @@
                                         </Border>
                                         </StackPanel>
                                         <StackPanel x:Name="PlayerInventoryPage" Visibility="Collapsed">
+                                        <Border x:Name="MalformedInventoryRecoveryPanel" Visibility="Collapsed" Background="{StaticResource CardAltBrush}" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                                            <StackPanel>
+                                                <TextBlock Text="A legacy malformed item entry was detected." TextWrapping="Wrap" Margin="0,0,0,7"/>
+                                                <Button Content="Recover affected item from backup…" Click="RepairMalformedInventory_Click" Style="{StaticResource PillButton}" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                        </Border>
                                         <ItemsControl ItemsSource="{Binding VisibleInventorySlots}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
