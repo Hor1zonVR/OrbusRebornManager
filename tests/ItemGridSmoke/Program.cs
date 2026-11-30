@@ -77,3 +77,17 @@ finally
     if (System.IO.Directory.Exists(artRoot))
         System.IO.Directory.Delete(artRoot, true);
 }
+
+int[] nativeAttack = {275,303,334,367,405,446,491,541,596,656,723,796,877,966,1064,1172,1290,1421,1565,1724,1899,2092,2304,2537,2795,3078,3390,3734,4112,4529,4989,5494,6052,6665,7341,8085,8905,9808,10802,11897,13104,14432,15895,17507,19282,21237,23390,25761,28373,31250};
+for (int level = 1; level <= nativeAttack.Length; level++)
+    if (EquipmentStatScaling.Attack(level, 0) != nativeAttack[level - 1])
+        throw new Exception("Native attack table mismatch at level " + level);
+foreach (var sample in new[] { (5,1,425), (20,1,1809), (30,1,4753), (30,4,5494), (30,6,6052), (30,8,6665) })
+    if (EquipmentStatScaling.Attack(sample.Item1, sample.Item2) != sample.Item3)
+        throw new Exception("Native plus-rank scaling mismatch.");
+if (EquipmentStatScaling.Durability(30,6) != 350 ||
+    EquipmentStatScaling.Armour(30,6,"chest") != 420 ||
+    EquipmentStatScaling.Armour(30,6,"head") != 340 ||
+    EquipmentStatScaling.Armour(5,4,"chest") != 160)
+    throw new Exception("Native armour/durability scaling mismatch.");
+Console.WriteLine("PASS: native 1–50 attack table, half-level enhancement, armour and durability.");
