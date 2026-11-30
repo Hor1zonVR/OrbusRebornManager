@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 using System.Windows;
+using System.Threading.Tasks;
 using System.Windows.Controls;
 
 namespace OrbusRebornManager;
@@ -19,6 +20,18 @@ public partial class MainWindow
             var manifest = ServerModSettings.ReadManifest(folder, row.FileName);
             if (manifest == null) throw new InvalidOperationException("This component has no configuration manifest.");
             var original = ServerModSettings.Load(folder, manifest);
+            ShowServerSettingsDialog(this, manifest, original, changes =>
+            {
+                ServerModSettings.Save(folder, row.FileName, manifest, original, changes);
+                return Task.CompletedTask;
+            });
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Server mod settings"); }
+    }
+
+    private void ShowServerSettingsDialog(Window owner, ServerModManifest manifest,
+        Dictionary<string, JsonElement> original, Func<Dictionary<string, JsonElement>, Task> persist)
+    {
             var inputs = new Dictionary<string, Func<JsonElement>>();
             var root = new DockPanel { Margin = new Thickness(20) };
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -31,7 +44,7 @@ public partial class MainWindow
             root.Children.Add(new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             var dialog = new Window
             {
-                Owner = this, Title = manifest.Name + " — Server settings",
+                Owner = owner, Title = manifest.Name + " — Server settings",
                 Width = 560, Height = 610, MinWidth = 420, MinHeight = 340,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Background = Background, Foreground = Foreground, FontFamily = FontFamily,
@@ -74,7 +87,7 @@ public partial class MainWindow
             var save = new Button { Content = "Save settings", Padding = new Thickness(15, 8, 15, 8), Margin = new Thickness(10, 0, 0, 0), IsDefault = true };
             actions.Children.Add(cancel);
             actions.Children.Add(save);
-            save.Click += (_, _) =>
+            save.Click += async (_, _) =>
             {
                 try
                 {
@@ -87,14 +100,16 @@ public partial class MainWindow
                         changes.Add(setting.Id, value);
                         if (setting.RequiresRestart && value.GetRawText() != original[setting.Id].GetRawText()) restart = true;
                     }
-                    ServerModSettings.Save(folder, row.FileName, manifest, original, changes);
+                    save.IsEnabled = false;
+                    cancel.IsEnabled = false;
+                    await persist(changes);
                     Log(manifest.Name + " settings saved. " + (restart ? "Restart game to apply." : "Runtime application depends on the mod."));
                     dialog.DialogResult = true;
                 }
                 catch (Exception ex) { status.Text = ex.Message; }
+                finally { save.IsEnabled = true; cancel.IsEnabled = true; }
             };
+            dialog.Closing += (_, e) => { if (!save.IsEnabled && dialog.DialogResult != true) e.Cancel = true; };
             dialog.ShowDialog();
-        }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Server mod settings"); }
     }
 }
