@@ -29,7 +29,7 @@ public partial class MainWindow
         try
         {
             var profile = folder == RemoteCardKey ? ReadRemoteProfile() : null;
-            var remote = profile == null ? null : new RemoteServerService(profile);
+            var remote = folder == RemoteCardKey ? new RemoteServerService(profile ?? throw new InvalidOperationException("Remote profile missing.")) : null;
             var result = await _serverPlayerService.LoadAsync(folder, remote, profile == null ? null : profile.User + "@" + profile.Host + ":" + profile.Folder);
             if (request != _playerRequest ||
                 !string.Equals(folder, _selectedServerPath, StringComparison.OrdinalIgnoreCase))
@@ -225,7 +225,7 @@ public partial class MainWindow
     private void UpdateGrantEnabled()
     {
         if (PlayerGiftButton == null) return;
-        PlayerGiftButton.IsEnabled = !IsRemoteSelected && !_playerBusy && !_giftBusy && !_equipmentGrantBusy &&
+        PlayerGiftButton.IsEnabled = !_playerBusy && !_giftBusy && !_equipmentGrantBusy &&
             _chosenPlayer != null && _selectedCatalogItem != null;
         RefreshEquipmentControls();
     }
@@ -234,7 +234,7 @@ public partial class MainWindow
     {
         if (_giftBusy || _equipmentGrantBusy || _chosenPlayer == null || _selectedCatalogItem is not ServerItemEntry item)
             return;
-        string? folder = ServerFolder();
+        string? folder = ServerTarget();
         if (folder == null) return;
         string target = _chosenPlayer.Name;
         if (MessageBox.Show(this,
@@ -249,7 +249,7 @@ public partial class MainWindow
         PlayerGiftStatusText.Text = "Sending admin base-item request…";
         try
         {
-            string response = await _serverPlayerService.GiveItemAsync(folder, target, item.Id);
+            string response = await _serverPlayerService.GiveItemAsync(folder, target, item.Id, folder == RemoteCardKey ? RemoteService() : null);
             PlayerGiftStatusText.Text = "Admin command returned. Confirm the item arrived in-game." +
                 (string.IsNullOrWhiteSpace(response) ? "" : "\nResponse: " + response);
             Log($"Admin gift request completed: #{item.Id} to {target}.");
