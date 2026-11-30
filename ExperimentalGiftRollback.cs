@@ -86,7 +86,7 @@ public sealed class ExperimentalGiftRollback
 """;
 
     public async Task RevertOneAsync(string folder, string name, int slot,
-        int itemId, string beforeRaw, string currentRaw, IReadOnlyList<string> currentInventory)
+        int itemId, string beforeRaw, string currentRaw, IReadOnlyList<string> currentInventory, RemoteServerService? remote = null)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl) ||
             slot < 0 || slot >= currentInventory.Count ||
@@ -97,10 +97,11 @@ public sealed class ExperimentalGiftRollback
               currentRaw.StartsWith(itemId.ToString(System.Globalization.CultureInfo.InvariantCulture) + "@1@",
                  StringComparison.Ordinal)))
             throw new InvalidOperationException("This recovery only removes a freshly granted item from its previously empty slot.");
-        string output=await _host.ComposeAsync(folder,30000,"exec","-T","api","node","-e",
+        string[] args={"exec","-T","api","node","-e",
             RollbackJs,name,slot.ToString(System.Globalization.CultureInfo.InvariantCulture),
             itemId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ServerEquipmentInstanceWriter.Fingerprint(currentInventory),currentRaw,beforeRaw);
+            ServerEquipmentInstanceWriter.Fingerprint(currentInventory),currentRaw,beforeRaw};
+        string output=remote == null ? await _host.ComposeAsync(folder,30000,args) : await remote.QueryCharacterAsync(args);
         string? line=output.Split('\n').LastOrDefault(x=>x.StartsWith("ORBUS_GIFT_ROLLBACK:",StringComparison.Ordinal));
         if (line==null) throw new InvalidOperationException("Server did not confirm inventory rollback.");
         using var doc=JsonDocument.Parse(line["ORBUS_GIFT_ROLLBACK:".Length..]);
@@ -118,11 +119,15 @@ public partial class MainWindow
     private async void RecoverExperimentalInventory_Click(object sender, RoutedEventArgs e)
     {
         if (_giftRollbackBusy || _chosenPlayer==null) return;
-        string? folder=ServerFolder();
+        string? folder=ServerTarget();
         if (folder==null) return;
         string name=_chosenPlayer.Name;
         try
         {
+            if (_chosenPlayer?.Online == true) throw new InvalidOperationException("Log out before recovery.");
+            var profile = folder == RemoteCardKey ? ReadRemoteProfile() ?? throw new InvalidOperationException("Remote profile missing.") : null;
+            var remote = profile == null ? null : new RemoteServerService(profile);
+            string identity = profile == null ? Path.GetFullPath(folder) : "ssh://" + profile.User + "@" + profile.Host + "/" + profile.Folder;
             var dialog=new OpenFileDialog
             {
                 Title="Choose pre-experimental-grant inventory backup",
@@ -136,13 +141,12 @@ public partial class MainWindow
             var root=file.RootElement;
             if (root.GetProperty("operation").GetString()!="pre-experimental-equipment-grant" ||
                 !string.Equals(root.GetProperty("characterName").GetString(),name,StringComparison.Ordinal) ||
-                !string.Equals(Path.GetFullPath(root.GetProperty("serverFolder").GetString() ?? ""),
-                    Path.GetFullPath(folder),StringComparison.OrdinalIgnoreCase))
+                !string.Equals(root.GetProperty("serverFolder").GetString(), identity, profile == null ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 throw new InvalidOperationException("That backup does not belong to this selected character and server.");
             int itemId=root.GetProperty("requestedItemId").GetInt32();
             var old=root.GetProperty("originalInventory").EnumerateArray()
                 .Select(x=>x.GetString() ?? "").ToList();
-            var now=await _characterInspector.ReadAsync(folder,name);
+            var now=await _characterInspector.ReadAsync(folder,name,remote);
             if (now.SerializedSlots.Count!=old.Count || old.Count==0 ||
                 old.Count>=250 || now.SerializedSlots.Count>=250)
                 throw new InvalidOperationException("Inventory length differs from the backup, so automated recovery is unsafe.");
@@ -187,11 +191,11 @@ public partial class MainWindow
             string savePath=Path.Combine(backupDir,"before-recovery-"+
                 DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".json");
             await File.WriteAllTextAsync(savePath,JsonSerializer.Serialize(new {
-                timestampUtc=DateTime.UtcNow,characterName=name,serverFolder=folder,
+                timestampUtc=DateTime.UtcNow,characterName=name,serverFolder=identity,
                 operation="pre-recovery-snapshot",currentInventory=now.SerializedSlots,
                 sourceBackup=Path.GetFileName(dialog.FileName)
             },new JsonSerializerOptions{WriteIndented=true}));
-            await _giftRollback.RevertOneAsync(folder,name,slot,itemId,original,current,now.SerializedSlots);
+            await _giftRollback.RevertOneAsync(folder,name,slot,itemId,original,current,now.SerializedSlots,remote);
             await LoadCharacterSnapshotAsync();
             MessageBox.Show(this,
                 $"Removed only the experimental gift from saved slot {slot+1}.\n\n" +
