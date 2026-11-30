@@ -13,6 +13,7 @@ public sealed record ServerComponentRow(string FileName, bool Enabled, bool HasS
 {
     public string Status => Enabled ? "Enabled · server restart needed after changes" : "Disabled";
     public string ActionLabel => Enabled ? "Disable" : "Enable";
+    public string DisplayName => FileName + "  —  " + (Enabled ? "Enabled" : "Disabled");
 }
 
 public sealed class ServerComponentService
