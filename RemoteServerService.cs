@@ -101,6 +101,27 @@ elif action=='import':
     finally:
         os.unlink(tmp)
     out='Component imported. Restart game to load it.'
+elif action in ('worldread','worldsave'):
+    config=check(root/'config'/'orbus.config.json')
+    old=read(config,262144)
+    if old is None: raise ValueError('Missing server configuration')
+    obj=json.loads(old)
+    if not isinstance(obj,dict): raise ValueError('Invalid config')
+    if action=='worldread':
+        out={'ServerName':obj.get('serverName','OrbusVR Community Server'),'Motd':obj.get('motd',''),'AllowNewAccounts':obj.get('allowNewAccounts',True),'MaxCharacters':obj.get('maxCharacters',2),'VeryRareDropChance':obj.get('veryRareDropChance',10),'FileSha256':digest(old)}
+    else:
+        if digest(old)!=q['settingsHash']: raise ValueError('Configuration changed; refresh first')
+        edit=json.loads(base64.b64decode(q['data']))
+        n,m,a,c,v=[edit[k] for k in ('ServerName','Motd','AllowNewAccounts','MaxCharacters','VeryRareDropChance')]
+        if not isinstance(n,str) or not 0<len(n.strip())<=90 or any(ord(x)<32 for x in n) or not isinstance(m,str) or len(m)>400 or any(ord(x)<32 and x!='\n' for x in m) or type(a)!=bool or type(c)!=int or not 1<=c<=20 or type(v) not in (int,float) or not 0<=v<=100: raise ValueError('Invalid world settings')
+        obj.update(serverName=n.strip(),motd=m,allowNewAccounts=a,maxCharacters=c,veryRareDropChance=v)
+        backup=check(root/'.orbusmanager'/'backups'/'world-settings')
+        backup.mkdir(parents=True,exist_ok=True)
+        fd,filename=tempfile.mkstemp(dir=backup,prefix='world-',suffix='.json')
+        with os.fdopen(fd,'wb') as f: f.write(old)
+        if read(config,262144)!=old: raise ValueError('Config changed during save')
+        atomic(config,(json.dumps(obj,indent=2)+'\n').encode())
+        out=filename
 elif action=='deploy':
     paths={'Runemage.js':active/'Runemage.js','Practicedummy.js':active/'Practicedummy.js','15-RebornWorldTrainer.json':root/'content'/'dialog'/'15-RebornWorldTrainer.json'}
     bundle=q['bundle']
@@ -252,6 +273,9 @@ print(json.dumps(out,ensure_ascii=True))
             throw new InvalidOperationException("Component file must be between 1 byte and 2 MB.");
         return await RunAsync<string>("import",Path.GetFileName(path),bytes:await File.ReadAllBytesAsync(path));
     }
+    public Task<ServerWorldSnapshot> ReadWorldAsync() => RunAsync<ServerWorldSnapshot>("worldread");
+    public Task<string> SaveWorldAsync(ServerWorldEdit edit, string expectedHash) =>
+        RunAsync<string>("worldsave",snapshot:new RemoteModSnapshot("",null,"",expectedHash),settings:JsonSerializer.Serialize(edit));
     public async Task<string> DeployAbilitiesAsync(string checkout)
     {
         var files = new System.Collections.Generic.Dictionary<string,string> {
