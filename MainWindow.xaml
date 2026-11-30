@@ -1514,9 +1514,23 @@
                                                         <TextBlock Text="{Binding Status}" FontSize="11"
                                                                    Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0"/>
                                                     </StackPanel>
-                                                    <Button Grid.Column="1" Content="{Binding ActionLabel}"
-                                                            Tag="{Binding}" Click="ToggleServerComponent_Click"
-                                                            Style="{StaticResource PillButton}" Margin="12,0,0,0"/>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Button Content="Configure" Tag="{Binding}" Click="ConfigureServerComponent_Click" Margin="12,0,0,0">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource PillButton}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasSettings}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                        </Button>
+                                                        <Button Content="{Binding ActionLabel}"
+                                                                Tag="{Binding}" Click="ToggleServerComponent_Click"
+                                                                Style="{StaticResource PillButton}" Margin="12,0,0,0"/>
+                                                    </StackPanel>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
