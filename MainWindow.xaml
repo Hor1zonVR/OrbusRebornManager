@@ -632,7 +632,7 @@
                                    Foreground="{StaticResource MutedBrush}"/>
                     </StackPanel>
                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                        <Button Content="Remote server" Click="RemoteServer_Click" Style="{StaticResource PillButton}" Margin="0,0,9,0"/>
+                        <Button Content="+ Add remote server" Click="RemoteServer_Click" Style="{StaticResource PillButton}" Margin="0,0,9,0"/>
                         <Button Content="Detect server" Click="DetectServer_Click"
                                 Style="{StaticResource PillButton}" Margin="0,0,9,0"/>
                         <Button Content="+  Add existing server"
@@ -678,7 +678,7 @@
                                                                    TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </Grid>
-                                                <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis"
+                                                <TextBlock Text="{Binding DisplayPath}" TextTrimming="CharacterEllipsis"
                                                            FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                            Margin="0,17,0,0"/>
                                             </StackPanel>
@@ -827,7 +827,7 @@
                                     <Button x:Name="ReloadServerModsButton" Content="Reload mods"
                                             Click="ReloadServerMods_Click" IsEnabled="False"
                                             Style="{StaticResource PillButton}" Margin="0,0,10,10"/>
-                                    <Button Content="Open server folder" Click="OpenServerFolder_Click"
+                                    <Button x:Name="OpenLocalServerFolderButton" Content="Open server folder" Click="OpenServerFolder_Click"
                                             Style="{StaticResource PillButton}" Margin="0,0,10,10"/>
                                 </WrapPanel>
                                 <TextBlock Text="Restarting disconnects online players. Stop preserves your server database."
@@ -1463,7 +1463,7 @@
                                                    Margin="0,7,0,0"/>
                                     </StackPanel>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <Button Content="+  Import .js" Click="ImportServerComponent_Click"
+                                        <Button x:Name="ImportLocalServerComponentButton" Content="+  Import .js" Click="ImportServerComponent_Click"
                                                 Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
                                         <Button Content="Refresh" Click="RefreshServerComponents_Click"
                                                 Style="{StaticResource PillButton}"/>
