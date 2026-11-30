@@ -61,11 +61,12 @@ def atomic(p,data):
     finally:
         if os.path.exists(tmp): os.unlink(tmp)
 action=q['action']
-if action=='status': out=compose('ps','-a')
+if action=='status': out=compose('ps','-a','--format','json')
 elif action=='start': out=compose('up','-d')
 elif action=='stop': out=compose('stop')
 elif action=='restart': out=compose('restart','game','api')
-elif action=='logs': out=compose('logs','--no-color','--timestamps','--tail','250','game','api')
+elif action=='reload': out=compose('restart','game')
+elif action=='logs': out=compose('logs','--no-color','--timestamps','--tail','180','game','api')
 elif action=='list':
     out=[]
     for folder,enabled in [(active,True),(disabled,False)]:
@@ -164,7 +165,8 @@ print(json.dumps(out,ensure_ascii=True))
             throw new InvalidOperationException("Invalid remote response.");
     }
 
-    public Task<string> StatusAsync() => RunAsync<string>("status");
+    public async Task<ServerHostStatus> GetStatusAsync() => ServerHostService.ParseStatusOutput(await RunAsync<string>("status"));
+    public Task<string> ReloadAsync() => RunAsync<string>("reload");
     public Task<string> StartAsync() => RunAsync<string>("start");
     public Task<string> StopAsync() => RunAsync<string>("stop");
     public Task<string> RestartAsync() => RunAsync<string>("restart");
