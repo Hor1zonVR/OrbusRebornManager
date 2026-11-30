@@ -1463,6 +1463,7 @@
                                                    Margin="0,7,0,0"/>
                                     </StackPanel>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <Button x:Name="DeployAbilitiesButton" Content="Deploy Abilities + World" Click="DeployAbilities_Click" Style="{StaticResource PrimaryButton}" Visibility="Collapsed" Margin="0,0,8,0"/>
                                         <Button x:Name="ImportLocalServerComponentButton" Content="+  Import .js" Click="ImportServerComponent_Click"
                                                 Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
                                         <Button Content="Refresh" Click="RefreshServerComponents_Click"
