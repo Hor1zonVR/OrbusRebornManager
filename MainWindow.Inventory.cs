@@ -274,7 +274,7 @@ public partial class MainWindow
         SelectedInventoryDurabilityBar.Visibility = Visibility.Collapsed;
         SelectedInventoryDurabilityText.Visibility = Visibility.Collapsed;
         InventoryPageText.Text = "No inventory loaded";
-        SelectedCatalogNameText.Text = "Select an item above";
+        SelectedCatalogNameText.Text = "Select an item";
         SelectedCatalogDetailsText.Text = "Rarity, class requirements and base properties appear here.";
         UpdateGrantEnabled();
     }
@@ -423,6 +423,11 @@ public partial class MainWindow
     {
         if (sender is not Button { Tag: ServerItemEntry item }) return;
         _selectedCatalogItem = item;
+        if (GearSafetyOptInCheck != null) GearSafetyOptInCheck.IsChecked = false;
+        if (GearArmorText != null) GearArmorText.Clear();
+        if (GearAttackText != null) GearAttackText.Clear();
+        if (GearAffixesText != null) GearAffixesText.Clear();
+        if (GearPreviewText != null) GearPreviewText.Text = "";
         SelectedCatalogIconPreview.DataContext = item;
         SelectedCatalogNameText.Text = $"{item.Name} · #{item.Id}";
         SelectedCatalogDetailsText.Text =
@@ -431,7 +436,7 @@ public partial class MainWindow
             (string.IsNullOrWhiteSpace(item.RequiredClass) ? "" : $"Class: {item.RequiredClass}\n") +
             (string.IsNullOrWhiteSpace(item.Description) ? "" : item.Description + "\n") +
             (string.IsNullOrWhiteSpace(item.BaseProperties) ? "" : $"Catalogue base properties: {item.BaseProperties}\n") +
-            "A base-item grant does not guarantee generated level, durability, affixes or upgrade rank.";
+            (CanGenerateEquipment(item) ? "Set equipment properties below." : "Give the selected catalogue item.");
         if (GearRarityCombo != null)
         {
             string[] validRarities = { "common", "uncommon", "rare", "epic", "legendary" };
