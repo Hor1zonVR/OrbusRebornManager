@@ -280,11 +280,11 @@ public partial class MainWindow
             x.Path.Equals(_selectedServerPath, StringComparison.OrdinalIgnoreCase))?.Name
             ?? System.IO.Path.GetFileName(_selectedServerPath);
         SelectedServerPathText.Text = IsRemoteSelected ? "SSH · " + ReadRemoteProfile()?.Host + " · " + ReadRemoteProfile()?.Folder : _selectedServerPath;
-        ServerPlayersTabButton.IsEnabled = !IsRemoteSelected;
+        ServerPlayersTabButton.IsEnabled = true;
         WorldTabButton.IsEnabled = !IsRemoteSelected;
         ExportFullServerLogsButton.IsEnabled = !IsRemoteSelected;
         OpenLocalServerFolderButton.IsEnabled = !IsRemoteSelected;
-        ImportLocalServerComponentButton.IsEnabled = !IsRemoteSelected;
+        ImportLocalServerComponentButton.IsEnabled = true;
         ++_statusRequestNumber;
         _serverStatusKnown = false;
         _serverRunning = false;
@@ -299,7 +299,7 @@ public partial class MainWindow
 
     private void ShowServerTab(string tab)
     {
-        if (IsRemoteSelected && (tab == "players" || tab == "world")) tab = "overview";
+        if (IsRemoteSelected && tab == "world") tab = "overview";
         _serverTab = tab;
         ServerOverviewTab.Visibility = tab == "overview" ? Visibility.Visible : Visibility.Collapsed;
         ServerPlayersTab.Visibility = tab == "players" ? Visibility.Visible : Visibility.Collapsed;
@@ -588,9 +588,9 @@ public partial class MainWindow
     private void RefreshServerComponents_Click(object sender, RoutedEventArgs e) =>
         RefreshServerComponentRows();
 
-    private void ImportServerComponent_Click(object sender, RoutedEventArgs e)
+    private async void ImportServerComponent_Click(object sender, RoutedEventArgs e)
     {
-        string? folder = ServerFolder();
+        string? folder = ServerTarget();
         if (folder == null) return;
         var picker = new OpenFileDialog
         {
@@ -605,7 +605,8 @@ public partial class MainWindow
             MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         try
         {
-            _serverComponents.Import(folder, picker.FileName);
+            if (folder == RemoteCardKey) await RemoteService().ImportAsync(picker.FileName);
+            else _serverComponents.Import(folder, picker.FileName);
             RefreshServerComponentRows();
             Log("Component copied. Restart the game service to load it.");
         }
