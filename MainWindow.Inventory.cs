@@ -47,7 +47,7 @@ public partial class MainWindow
                 sender is not Button { Tag: ServerClassProgress selected })
                 return;
 
-            string? folder = ServerFolder();
+            string? folder = ServerTarget();
             if (folder == null) return;
 
             _editingClassLevel = selected;
@@ -116,7 +116,11 @@ public partial class MainWindow
             _levelEditBusy = true;
             LevelEditSaveButton.IsEnabled = false;
 
-            var snapshot = await _characterInspector.ReadAsync(folder, name);
+            if (_chosenPlayer?.Online == true) throw new InvalidOperationException("Log the character out before editing levels.");
+            var profile = folder == RemoteCardKey ? ReadRemoteProfile() ?? throw new InvalidOperationException("Remote profile missing.") : null;
+            var remote = profile == null ? null : new RemoteServerService(profile);
+            string identity = profile == null ? folder : "ssh://" + profile.User + "@" + profile.Host + "/" + profile.Folder;
+            var snapshot = await _characterInspector.ReadAsync(folder, name, remote);
             if (!string.Equals(folder, _selectedServerPath, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(name, _chosenPlayer?.Name, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("The selected character changed while reading its saved data.");
@@ -138,13 +142,14 @@ public partial class MainWindow
                 "OrbusRebornManager", "progression-backups");
             Directory.CreateDirectory(backupFolder);
             string safeName = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes(folder + "|" + name)))[..20];
+                System.Text.Encoding.UTF8.GetBytes(identity + "|" + name)))[..20];
             string backupFile = Path.Combine(backupFolder,
                 safeName + "-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff") + ".json");
             var backup = new
             {
                 timestampUtc = DateTime.UtcNow,
                 characterName = name,
+                serverFolder = identity,
                 classKey = selected.Key,
                 previousLevel = selected.Level,
                 requestedLevel = next,
@@ -155,7 +160,7 @@ public partial class MainWindow
             await File.WriteAllTextAsync(backupFile, JsonSerializer.Serialize(backup,
                 new JsonSerializerOptions { WriteIndented = true }));
 
-            await _classLevelEditor.EditAsync(folder, name, selected.Key, selected.Level, next);
+            await _classLevelEditor.EditAsync(folder, name, selected.Key, selected.Level, next, remote);
             Log($"Verified saved level edit: {name} · {selected.DisplayName} → {next}");
             CloseClassLevelEditor();
             await LoadCharacterSnapshotAsync();
