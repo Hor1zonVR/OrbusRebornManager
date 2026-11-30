@@ -285,6 +285,7 @@ public partial class MainWindow
         ExportFullServerLogsButton.IsEnabled = !IsRemoteSelected;
         OpenLocalServerFolderButton.IsEnabled = !IsRemoteSelected;
         ImportLocalServerComponentButton.IsEnabled = true;
+        DeployAbilitiesButton.Visibility = IsRemoteSelected ? Visibility.Visible : Visibility.Collapsed;
         ++_statusRequestNumber;
         _serverStatusKnown = false;
         _serverRunning = false;
@@ -587,6 +588,31 @@ public partial class MainWindow
 
     private void RefreshServerComponents_Click(object sender, RoutedEventArgs e) =>
         RefreshServerComponentRows();
+
+    private async void DeployAbilities_Click(object sender, RoutedEventArgs e)
+    {
+        if (!IsRemoteSelected || _serverBusy) return;
+        try
+        {
+            var remote = RemoteService();
+            string checkout = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive", "Documents", "OrbusAbilities");
+            if (!Directory.Exists(checkout))
+            {
+                var picker = new OpenFolderDialog { Title = "Choose the OrbusAbilities source checkout" };
+                if (picker.ShowDialog(this) != true) return;
+                checkout = picker.FolderName;
+            }
+            if (MessageBox.Show(this, "Deploy OrbusAbilities and RebornWorld from this local checkout? Existing recognised mod files are backed up. Settings remain unchanged.\n\n" + checkout, "Deploy server mods", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            SetServerBusy(true);
+            DeployAbilitiesButton.IsEnabled = false;
+            string result = await remote.DeployAbilitiesAsync(checkout);
+            Log(result);
+            RefreshServerComponentRows();
+            MessageBox.Show(this, result, "Deployment complete");
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Deployment failed"); }
+        finally { DeployAbilitiesButton.IsEnabled = true; SetServerBusy(false); }
+    }
 
     private async void ImportServerComponent_Click(object sender, RoutedEventArgs e)
     {
