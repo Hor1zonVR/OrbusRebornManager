@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../PlayerInventoryModels.cs" Link="PlayerInventoryModels.cs" />
+    <Compile Include="../../EquipmentStatScaling.cs" Link="EquipmentStatScaling.cs" />
   </ItemGroup>
 </Project>
