@@ -321,15 +321,15 @@ public sealed class ServerPlayerService
         };
     }
 
-    public async Task<string> GiveItemAsync(string serverPath, string characterName, int itemId)
+    public async Task<string> GiveItemAsync(string serverPath, string characterName, int itemId, RemoteServerService? remote = null)
     {
         if (!NameAllowed(characterName)) throw new InvalidOperationException("Select a valid saved character.");
-        if (!ReadItems(serverPath).Any(i => i.Id == itemId))
+        if (!(remote == null ? ReadItems(serverPath) : ParseItems(await remote.CatalogAsync())).Any(i => i.Id == itemId))
             throw new InvalidOperationException("Select a valid item from this server's catalogue.");
         string url = "http://localhost:3000/admin/updateinventory/" +
             Uri.EscapeDataString(characterName) + "/" + itemId;
-        string result = await _host.ComposeAsync(serverPath, 20000,
-            "exec", "-T", "api", "curl", "-fsS", "--max-time", "12", url);
+        string result = remote == null ? await _host.ComposeAsync(serverPath, 20000,
+            "exec", "-T", "api", "curl", "-fsS", "--max-time", "12", url) : await remote.GiveBaseItemAsync(characterName,itemId);
         // A successful command indicates the admin endpoint replied; in-game delivery
         // must still be confirmed. Never call a success response "item received".
         return result.Length > 1000 ? result[..1000] : result;
