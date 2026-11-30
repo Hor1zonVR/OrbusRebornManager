@@ -75,7 +75,7 @@ public sealed class ServerCharacterLevelEditor
 """;
 
     public async Task EditAsync(string serverPath, string name, string classKey,
-        int expectedLevel, int newLevel)
+        int expectedLevel, int newLevel, RemoteServerService? remote = null)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 80 || name.Any(char.IsControl))
             throw new InvalidOperationException("Select a valid character.");
@@ -84,11 +84,10 @@ public sealed class ServerCharacterLevelEditor
             throw new InvalidOperationException("Invalid saved class key.");
         if (expectedLevel < 0 || expectedLevel > 100 || newLevel < 1 || newLevel > 100)
             throw new InvalidOperationException("Level must be within 1–100.");
-        string folder = ServerHostService.ValidateServerPath(serverPath);
-        string output = await _host.ComposeAsync(folder, 27000,
-            "exec", "-T", "api", "node", "-e", Script,
+        string[] args = { "exec", "-T", "api", "node", "-e", Script,
             name, classKey, expectedLevel.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            newLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            newLevel.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+        string output = remote == null ? await _host.ComposeAsync(serverPath, 27000, args) : await remote.QueryCharacterAsync(args);
         string? line = output.Split('\n').LastOrDefault(x =>
             x.StartsWith("ORBUS_LEVEL_EDIT:", StringComparison.Ordinal));
         if (line == null) throw new InvalidOperationException("No level-edit response from the server.");
