@@ -14,13 +14,15 @@ public partial class MainWindow
     private string? _worldServerPath;
     private bool _worldSaving;
 
-    private void LoadWorldSettings()
+    private async void LoadWorldSettings()
     {
-        string? folder = ServerFolder(false);
+        string? folder = ServerTarget(false);
         if (folder == null) return;
         try
         {
-            var world = _worldService.Load(folder);
+            WorldSaveButton.IsEnabled = false;
+            var world = folder == RemoteCardKey ? await RemoteService().ReadWorldAsync() : _worldService.Load(folder);
+            if (folder != _selectedServerPath) return;
             _worldServerPath = folder;
             _currentWorldSnapshot = world;
             WorldServerNameText.Text = world.ServerName;
@@ -42,10 +44,10 @@ public partial class MainWindow
     private void WorldRefresh_Click(object sender, RoutedEventArgs e) =>
         LoadWorldSettings();
 
-    private void WorldSave_Click(object sender, RoutedEventArgs e)
+    private async void WorldSave_Click(object sender, RoutedEventArgs e)
     {
         if (_worldSaving || _currentWorldSnapshot == null) return;
-        string? folder = ServerFolder();
+        string? folder = ServerTarget();
         if (folder == null ||
             !folder.Equals(_worldServerPath, StringComparison.OrdinalIgnoreCase)) return;
         if (!int.TryParse(WorldCharacterLimitText.Text, NumberStyles.Integer,
@@ -63,7 +65,7 @@ public partial class MainWindow
             limit, chance);
         if (MessageBox.Show(this,
                 "Save World configuration changes?\n\n" +
-                "The original config is backed up locally. Existing players are not modified.\n" +
+                "The original config is backed up on the server. Existing players are not modified.\n" +
                 "Changes will take effect after you restart game and API.",
                 "Save world settings", MessageBoxButton.YesNo,
                 MessageBoxImage.Question) != MessageBoxResult.Yes) return;
@@ -71,7 +73,7 @@ public partial class MainWindow
         WorldSaveButton.IsEnabled = false;
         try
         {
-            string backup = _worldService.Save(folder, edit, _currentWorldSnapshot.FileSha256);
+            string backup = folder == RemoteCardKey ? await RemoteService().SaveWorldAsync(edit, _currentWorldSnapshot.FileSha256) : _worldService.Save(folder, edit, _currentWorldSnapshot.FileSha256);
             LoadWorldSettings();
             WorldInfoText.Text = "Saved! Restart game and API to apply. Backup: " + backup;
             Log("Saved World configuration and created backup.");
@@ -89,7 +91,7 @@ public partial class MainWindow
     }
 
     private async void WorldRestart_Click(object sender, RoutedEventArgs e) =>
-        await RunServerCommandAsync(_serverHost.RestartAsync,
+        await RunServerCommandAsync(target => target == RemoteCardKey ? RemoteService().RestartAsync() : _serverHost.RestartAsync(target),
             "Restart game and API to apply World settings", confirm: true);
 
     private void WorldTryXpBomb_Click(object sender, RoutedEventArgs e)
