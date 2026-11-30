@@ -41,6 +41,7 @@ public partial class MainWindow
         PlayerGiftButton.Visibility = gear ? Visibility.Collapsed : Visibility.Visible;
         GearArmorField.Visibility = gear && !IsWeapon(_selectedCatalogItem) ? Visibility.Visible : Visibility.Collapsed;
         GearAttackField.Visibility = gear && IsWeapon(_selectedCatalogItem) ? Visibility.Visible : Visibility.Collapsed;
+        if (gear) UpdateCalculatedGearStats();
     }
 
     private void ToggleGearEditor_Click(object sender, RoutedEventArgs e)
@@ -62,6 +63,46 @@ public partial class MainWindow
         if (GiveExperimentalGearButton != null) RefreshEquipmentControls();
     }
 
+    private void GearScaling_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        UpdateCalculatedGearStats();
+
+    private void GearAutoStats_Changed(object sender, RoutedEventArgs e) =>
+        UpdateCalculatedGearStats();
+
+    private void UpdateCalculatedGearStats()
+    {
+        if (GearAutoStatsCheck == null || GearItemLevelSlider == null || GearPlusLevelSlider == null ||
+            GearAttackText == null || GearArmorText == null || GearDurabilityText == null || GearScalingStatusText == null)
+            return;
+        bool auto = GearAutoStatsCheck.IsChecked == true;
+        GearAttackText.IsReadOnly = auto;
+        GearArmorText.IsReadOnly = auto;
+        GearDurabilityText.IsReadOnly = auto;
+        if (!auto)
+        {
+            GearScalingStatusText.Text = "Manual stats. Values are saved exactly as entered.";
+            return;
+        }
+        if (!CanGenerateEquipment(_selectedCatalogItem) || _selectedCatalogItem == null) return;
+        try
+        {
+            int level = (int)Math.Round(GearItemLevelSlider.Value);
+            int plus = (int)Math.Round(GearPlusLevelSlider.Value);
+            double effective = EquipmentStatScaling.EffectiveLevel(level, plus);
+            GearDurabilityText.Text = EquipmentStatScaling.Durability(level, plus).ToString();
+            GearAttackText.Text = IsWeapon(_selectedCatalogItem) ? EquipmentStatScaling.Attack(level, plus).ToString() : "";
+            GearArmorText.Text = IsWeapon(_selectedCatalogItem) ? "" : EquipmentStatScaling.Armour(level, plus, _selectedCatalogItem.Slot).ToString();
+            GearScalingStatusText.Text = $"Effective level: {effective:0.0}" +
+                (effective > 50 ? " · Extrapolated beyond the tested attack table." : " · CE native scaling.");
+        }
+        catch (Exception ex)
+        {
+            GearAttackText.Clear();
+            GearArmorText.Clear();
+            GearScalingStatusText.Text = ex.Message;
+        }
+    }
+
     private string BuildGearMetadata()
     {
         if (!int.TryParse(GearItemLevelText.Text.Trim(), out int itemLevel) ||
@@ -69,6 +110,14 @@ public partial class MainWindow
             throw new InvalidOperationException("Enter whole numbers for equipment level and + rank.");
         string rarity = (GearRarityCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "uncommon";
         string[] affixes = GearAffixesText.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (GearAutoStatsCheck.IsChecked == true)
+        {
+            var item = _selectedCatalogItem ?? throw new InvalidOperationException("Select equipment first.");
+            return ServerEquipmentInstanceWriter.MakeMetadata(itemLevel, plus, rarity, affixes,
+                EquipmentStatScaling.Durability(itemLevel, plus),
+                IsWeapon(item) ? null : EquipmentStatScaling.Armour(itemLevel, plus, item.Slot),
+                IsWeapon(item) ? EquipmentStatScaling.Attack(itemLevel, plus) : null);
+        }
         return ServerEquipmentInstanceWriter.MakeMetadata(itemLevel, plus, rarity, affixes,
             OptionalExperimentalStat(GearDurabilityText.Text, "Maximum durability"),
             IsWeapon(_selectedCatalogItem) ? null : OptionalExperimentalStat(GearArmorText.Text, "Armour"),
