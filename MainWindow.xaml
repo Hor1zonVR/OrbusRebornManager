@@ -970,7 +970,7 @@
                                         </Grid.ColumnDefinitions>
                                         <Border Background="{StaticResource CardAltBrush}" CornerRadius="9" Padding="14">
                                             <StackPanel>
-                                                <TextBlock Text="SAVED CHARACTERS" Style="{StaticResource Eyebrow}"/>
+                                                <TextBlock Text="SAVED" Style="{StaticResource Eyebrow}" ToolTip="Saved characters discovered on this server"/>
                                                 <TextBlock x:Name="PlayerHistoryCountText" Text="—"
                                                            FontSize="24" Margin="0,9,0,0" FontWeight="SemiBold"/>
                                             </StackPanel>
@@ -1051,7 +1051,7 @@
                                 <Border x:Name="PlayerSelectionEmpty" Style="{StaticResource PanelCard}" Padding="25">
                                     <StackPanel>
                                         <TextBlock Text="Select a character" FontWeight="SemiBold" FontSize="18"/>
-                                        <TextBlock Text="Choose someone from the directory to prepare an item grant."
+                                        <TextBlock Text="Choose a character to view their inventory, progression and item giver."
                                                    FontSize="12" TextWrapping="Wrap"
                                                    Margin="0,11,0,0" Foreground="{StaticResource MutedBrush}"/>
                                     </StackPanel>
@@ -1068,7 +1068,7 @@
                                         <Border Height="1" Background="{StaticResource StrokeBrush}"
                                                 Margin="0,20,0,18"/>
                                         <DockPanel LastChildFill="False" Margin="0,0,0,12">
-                                            <TextBlock Text="CHARACTER INVENTORY" Style="{StaticResource Eyebrow}"
+                                            <TextBlock Text="CHARACTER DATA" Style="{StaticResource Eyebrow}"
                                                        DockPanel.Dock="Left" VerticalAlignment="Center"/>
                                             <Button Content="Refresh" Click="RefreshCharacterSnapshot_Click"
                                                     DockPanel.Dock="Right" Style="{StaticResource PillButton}"
@@ -1078,22 +1078,6 @@
                                                    Text="Select a character to inspect saved inventory."
                                                    Foreground="{StaticResource MutedBrush}"
                                                    TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12"/>
-                                        <Border Background="{StaticResource CardAltBrush}" CornerRadius="8" Padding="11" Margin="0,0,0,12">
-                                            <StackPanel>
-                                                <TextBlock Text="Inventory blank in-game? Experimental equipment grants are paused while we investigate." TextWrapping="Wrap"
-                                                           Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,0,0,8"/>
-                                                <Button Content="Repair broken experimental item entries from backup…"
-                                                        Style="{StaticResource PillButton}" Padding="12,8"
-                                                        HorizontalAlignment="Left" Click="RepairMalformedInventory_Click"/>
-                                                <TextBlock Text="Select the earliest pre-grant backup; only entries with the bad '%' separator and an exact matching grant record will be removed. Unrelated slot changes are preserved."
-                                                           TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,8"/>
-                                                <Button Content="Recover one experimental gift from backup…"
-                                                        Style="{StaticResource PillButton}" Padding="12,8"
-                                                        HorizontalAlignment="Left" Click="RecoverExperimentalInventory_Click"/>
-                                                <TextBlock Text="Only removes a newly granted item if exactly one saved inventory slot differs from its pre-grant backup. No other saved items or class levels are changed."
-                                                           TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
-                                            </StackPanel>
-                                        </Border>
                                         <Expander Header="Class levels &amp; saved inventory" IsExpanded="False" Margin="0,7,0,13">
                                           <StackPanel>
                                         <TextBlock Text="CLASS LEVELS" Style="{StaticResource Eyebrow}"
@@ -1178,7 +1162,7 @@
                                                 <DataTemplate>
                                                     <Button Tag="{Binding}" Click="InspectInventorySlot_Click"
                                                             Style="{StaticResource PillButton}"
-                                                            Width="66" Height="78" Padding="3" Margin="0,0,5,5"
+                                                            Width="85" Height="100" Padding="4" Margin="0,0,6,6"
                                                             ToolTipService.ShowDuration="15000">
                                                         <Button.ToolTip>
                                                             <ToolTip>
@@ -1192,7 +1176,7 @@
                                                             <Border BorderBrush="{Binding RarityColor}"
                                                                     BorderThickness="1" CornerRadius="7"
                                                                     Background="{StaticResource CardAltBrush}"
-                                                                    Width="48" Height="48">
+                                                                    Width="68" Height="68">
                                                                 <Grid>
                                                                     <Image Source="{Binding IconPath}"
                                                                            Visibility="{Binding IconImageVisibility}"
@@ -1247,17 +1231,10 @@
                                         </Expander>
                                         <Border Height="1" Background="{StaticResource StrokeBrush}" Margin="0,4,0,17"/>
                                         <TextBlock Text="Character progression can be edited under Class levels above; use a logged-out character." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,9"/>
-                                        <TextBlock Text="ITEM BROWSER · BASE ITEM GRANT" Style="{StaticResource Eyebrow}"/>
-                                        <TextBlock Text="Search and preview items before gifting. Custom upgrades and affixes need a verified item-instance writer; only base item grants are currently enabled."
+                                        <TextBlock Text="ITEM GIVER" FontSize="18" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Choose an item to preview and give to this character. Custom gear is available in the guarded Equipment Lab."
                                                    FontSize="12" TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedBrush}" Margin="0,9,0,13"/>
-                                        <Button Content="Choose local item icons…" Click="ChooseItemIcons_Click"
-                                                Style="{StaticResource PillButton}" HorizontalAlignment="Left"
-                                                Margin="0,0,0,7"/>
-                                        <TextBlock x:Name="ItemIconFolderText"
-                                                   Text="Optional: choose an icon PNG export folder. Default is the OrbusManager ItemIcons folder."
-                                                   TextWrapping="Wrap" FontSize="11"
-                                                   Foreground="{StaticResource MutedBrush}" Margin="0,0,0,13"/>
                                         <TextBlock Text="SEARCH BY NAME OR ID" Style="{StaticResource Eyebrow}"
                                                    Margin="0,0,0,7"/>
                                         <TextBox x:Name="PlayerItemSearchText" TextChanged="PlayerItemSearch_Changed"
@@ -1282,16 +1259,74 @@
                                             <Button Content="Other" Tag="Other" Click="PlayerItemCategory_Click"
                                                     Style="{StaticResource PillButton}" Padding="9,6" Margin="0,0,6,6"/>
                                         </WrapPanel>
+                                        <ItemsControl ItemsSource="{Binding VisiblePlayerItems}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Tag="{Binding}" Click="SelectCatalogItem_Click"
+                                                            ToolTipService.ShowDuration="15000"
+                                                            Style="{StaticResource PillButton}"
+                                                            Width="164" Height="156" Margin="0,0,9,9" Padding="7">
+                                                        <Button.ToolTip>
+                                                            <ToolTip>
+                                                                <TextBlock Text="{Binding TooltipText}"
+                                                                           Foreground="{StaticResource TextBrush}"
+                                                                           TextWrapping="Wrap" Width="320"
+                                                                           FontSize="12"/>
+                                                            </ToolTip>
+                                                        </Button.ToolTip>
+                                                        <StackPanel HorizontalAlignment="Center">
+                                                            <Border BorderBrush="{Binding RarityColor}"
+                                                                    BorderThickness="1" CornerRadius="9"
+                                                                    Background="{StaticResource CardAltBrush}"
+                                                                    Width="88" Height="88">
+                                                                <Grid>
+                                                                    <Image Source="{Binding IconPath}"
+                                                                           Visibility="{Binding IconImageVisibility}"
+                                                                           Stretch="Uniform" Margin="3"/>
+                                                                    <TextBlock Text="{Binding IconGlyph}"
+                                                                               Visibility="{Binding IconFallbackVisibility}"
+                                                                               FontSize="30" Foreground="{StaticResource TextBrush}"
+                                                                               HorizontalAlignment="Center"
+                                                                               VerticalAlignment="Center"/>
+                                                                </Grid>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                                                       FontWeight="SemiBold" Width="146" MaxHeight="34"
+                                                                       TextAlignment="Center" Margin="0,6,0,0" TextWrapping="Wrap"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding ShortId}" FontSize="11" TextAlignment="Center"
+                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <DockPanel LastChildFill="False" Margin="0,5,0,12">
+                                            <Button Content="← Previous" Click="PlayerItemPrevious_Click"
+                                                    DockPanel.Dock="Left" Style="{StaticResource PillButton}"
+                                                    Padding="9,5"/>
+                                            <Button Content="Next →" Click="PlayerItemNext_Click"
+                                                    DockPanel.Dock="Right" Style="{StaticResource PillButton}"
+                                                    Padding="9,5"/>
+                                            <TextBlock x:Name="PlayerItemCountText" Text="No items loaded"
+                                                       FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                       Margin="11,7,11,0"/>
+                                        </DockPanel>
+
+
                                         <Border Background="{StaticResource CardAltBrush}" CornerRadius="9"
                                                 Padding="13">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="126"/>
+                                                    <ColumnDefinition Width="158"/>
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <!-- Icons come from the user's local export and are never bundled in RM. -->
                                                 <Border x:Name="SelectedCatalogIconPreview" Grid.Column="0"
-                                                        Width="114" Height="114" HorizontalAlignment="Left"
+                                                        Width="142" Height="142" HorizontalAlignment="Left"
                                                         VerticalAlignment="Top" CornerRadius="12"
                                                         BorderBrush="{Binding RarityColor}" BorderThickness="1"
                                                         Background="{StaticResource BackgroundBrush}">
@@ -1404,67 +1439,36 @@
                                                            TextWrapping="Wrap" Margin="0,10,0,0"/>
                                             </StackPanel>
                                         </Border>
+                                        <Expander Header="Advanced tools &amp; recovery" IsExpanded="False" Margin="0,14,0,0">
+                                            <StackPanel>
+                                        <Button Content="Choose local item icons…" Click="ChooseItemIcons_Click"
+                                                Style="{StaticResource PillButton}" HorizontalAlignment="Left"
+                                                Margin="0,0,0,7"/>
+                                        <TextBlock x:Name="ItemIconFolderText"
+                                                   Text="Optional: choose an icon PNG export folder. Default is the OrbusManager ItemIcons folder."
+                                                   TextWrapping="Wrap" FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}" Margin="0,0,0,13"/>
+                                        <Border Background="{StaticResource CardAltBrush}" CornerRadius="8" Padding="11" Margin="0,0,0,12">
+                                            <StackPanel>
+                                                <TextBlock Text="Inventory blank in-game? Experimental equipment grants are paused while we investigate." TextWrapping="Wrap"
+                                                           Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,0,0,8"/>
+                                                <Button Content="Repair broken experimental item entries from backup…"
+                                                        Style="{StaticResource PillButton}" Padding="12,8"
+                                                        HorizontalAlignment="Left" Click="RepairMalformedInventory_Click"/>
+                                                <TextBlock Text="Select the earliest pre-grant backup; only entries with the bad '%' separator and an exact matching grant record will be removed. Unrelated slot changes are preserved."
+                                                           TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,8"/>
+                                                <Button Content="Recover one experimental gift from backup…"
+                                                        Style="{StaticResource PillButton}" Padding="12,8"
+                                                        HorizontalAlignment="Left" Click="RecoverExperimentalInventory_Click"/>
+                                                <TextBlock Text="Only removes a newly granted item if exactly one saved inventory slot differs from its pre-grant backup. No other saved items or class levels are changed."
+                                                           TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
+                                            </StackPanel>
+                                        </Border>
                                         <Button x:Name="UndoEquipmentTestButton" Content="Undo a previous equipment-lab test from journal…"
                                                 Style="{StaticResource PillButton}" Margin="0,6,0,12"
                                                 Click="UndoEquipmentTest_Click" IsEnabled="False"/>
-                                        <ScrollViewer MaxHeight="390" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                        <ItemsControl ItemsSource="{Binding VisiblePlayerItems}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Button Tag="{Binding}" Click="SelectCatalogItem_Click"
-                                                            ToolTipService.ShowDuration="15000"
-                                                            Style="{StaticResource PillButton}"
-                                                            Width="128" Height="118" Margin="0,0,8,8" Padding="6">
-                                                        <Button.ToolTip>
-                                                            <ToolTip>
-                                                                <TextBlock Text="{Binding TooltipText}"
-                                                                           Foreground="{StaticResource TextBrush}"
-                                                                           TextWrapping="Wrap" Width="320"
-                                                                           FontSize="12"/>
-                                                            </ToolTip>
-                                                        </Button.ToolTip>
-                                                        <StackPanel HorizontalAlignment="Center">
-                                                            <Border BorderBrush="{Binding RarityColor}"
-                                                                    BorderThickness="1" CornerRadius="9"
-                                                                    Background="{StaticResource CardAltBrush}"
-                                                                    Width="64" Height="64">
-                                                                <Grid>
-                                                                    <Image Source="{Binding IconPath}"
-                                                                           Visibility="{Binding IconImageVisibility}"
-                                                                           Stretch="Uniform" Margin="5"/>
-                                                                    <TextBlock Text="{Binding IconGlyph}"
-                                                                               Visibility="{Binding IconFallbackVisibility}"
-                                                                               FontSize="21" Foreground="{StaticResource TextBrush}"
-                                                                               HorizontalAlignment="Center"
-                                                                               VerticalAlignment="Center"/>
-                                                                </Grid>
-                                                            </Border>
-                                                            <TextBlock Text="{Binding Name}" FontSize="11"
-                                                                       FontWeight="SemiBold" MaxWidth="112"
-                                                                       TextAlignment="Center" Margin="0,3,0,0"
-                                                                       TextTrimming="CharacterEllipsis"/>
-                                                            <TextBlock Text="{Binding ShortId}" FontSize="10"
-                                                                       Foreground="{StaticResource MutedBrush}"/>
-                                                        </StackPanel>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                        </ScrollViewer>
-                                        <DockPanel LastChildFill="False" Margin="0,5,0,12">
-                                            <Button Content="← Previous" Click="PlayerItemPrevious_Click"
-                                                    DockPanel.Dock="Left" Style="{StaticResource PillButton}"
-                                                    Padding="9,5"/>
-                                            <Button Content="Next →" Click="PlayerItemNext_Click"
-                                                    DockPanel.Dock="Right" Style="{StaticResource PillButton}"
-                                                    Padding="9,5"/>
-                                            <TextBlock x:Name="PlayerItemCountText" Text="No items loaded"
-                                                       FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                                       Margin="11,7,11,0"/>
-                                        </DockPanel>
+                                            </StackPanel>
+                                        </Expander>
 
                                     </StackPanel>
                                 </Border>

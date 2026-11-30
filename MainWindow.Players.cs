@@ -34,8 +34,7 @@ public partial class MainWindow
                 return;
             _playerDirectory = result;
             PlayerHistoryCountText.Text = result.Players.Count.ToString();
-            PlayerOnlineCountText.Text = result.PresenceVerified ?
-                result.Players.Count(p => p.Online == true).ToString() : "—";
+            PlayerOnlineCountText.Text = result.OnlineCount?.ToString() ?? "—";
             PlayerDirectoryInfoText.Text = result.HistorySource + "  ·  " + result.PresenceSource;
             PlayerDiagnosticText.Text = result.Diagnostic;
             PlayerDiagnosticText.Visibility = string.IsNullOrWhiteSpace(result.Diagnostic)
