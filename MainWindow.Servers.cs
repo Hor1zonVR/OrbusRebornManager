@@ -289,6 +289,7 @@ public partial class MainWindow
         ++_statusRequestNumber;
         _serverStatusKnown = false;
         _serverRunning = false;
+        _rawServerLogs = "";
         ServerLogsText.Clear();
         SetServerStatusUnknown();
         ResetPlayersForServer();
@@ -475,6 +476,23 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Could not open folder"); }
     }
 
+    private string _rawServerLogs = "";
+    private void ConsoleFilter_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (ServerLogsText != null) ApplyConsoleFilter();
+    }
+    private void ApplyConsoleFilter()
+    {
+        string query = ConsoleFilterText?.Text.Trim() ?? "";
+        string result = query.Length == 0 ? _rawServerLogs :
+            string.Join("\n", _rawServerLogs.Split('\n').Where(line => line.Contains(query, StringComparison.OrdinalIgnoreCase)));
+        if (ServerLogsText.Text != result)
+        {
+            ServerLogsText.Text = result;
+            if (ConsoleAutoRefreshCheck.IsChecked == true) ServerLogsText.ScrollToEnd();
+        }
+    }
+
     private async Task RefreshConsoleAsync(bool force = false)
     {
         if (_consoleLoading || _serverBusy || _serverTab != "console") return;
@@ -487,11 +505,7 @@ public partial class MainWindow
             if (!string.Equals(folder, _selectedServerPath, StringComparison.OrdinalIgnoreCase)) return;
             string result = string.IsNullOrWhiteSpace(text) ? "(No recent server logs.)" :
                 text.Length <= 60000 ? text : text[^60000..];
-            if (force || !string.Equals(ServerLogsText.Text, result, StringComparison.Ordinal))
-            {
-                ServerLogsText.Text = result;
-                if (ConsoleAutoRefreshCheck.IsChecked == true) ServerLogsText.ScrollToEnd();
-            }
+            if (force || _rawServerLogs != result) { _rawServerLogs = result; ApplyConsoleFilter(); }
             ConsoleStatusText.Text = "Latest 180 lines · updates every 3 seconds when Auto-refresh is enabled";
         }
         catch (Exception ex)
