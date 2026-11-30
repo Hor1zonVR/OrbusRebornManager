@@ -1067,35 +1067,15 @@
                                                    FontSize="12" Foreground="{StaticResource MutedBrush}"/>
                                         <Border Height="1" Background="{StaticResource StrokeBrush}"
                                                 Margin="0,20,0,18"/>
-                                        <DockPanel LastChildFill="False" Margin="0,0,0,12">
-                                            <TextBlock Text="CHARACTER INVENTORY" Style="{StaticResource Eyebrow}"
-                                                       DockPanel.Dock="Left" VerticalAlignment="Center"/>
-                                            <Button Content="Refresh" Click="RefreshCharacterSnapshot_Click"
-                                                    DockPanel.Dock="Right" Style="{StaticResource PillButton}"
-                                                    Padding="11,6"/>
-                                        </DockPanel>
-                                        <TextBlock x:Name="CharacterInventoryStatusText"
-                                                   Text="Select a character to inspect saved inventory."
-                                                   Foreground="{StaticResource MutedBrush}"
-                                                   TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12"/>
-                                        <Border Background="{StaticResource CardAltBrush}" CornerRadius="8" Padding="11" Margin="0,0,0,12">
-                                            <StackPanel>
-                                                <TextBlock Text="Inventory blank in-game? Experimental equipment grants are paused while we investigate." TextWrapping="Wrap"
-                                                           Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,0,0,8"/>
-                                                <Button Content="Repair broken experimental item entries from backup…"
-                                                        Style="{StaticResource PillButton}" Padding="12,8"
-                                                        HorizontalAlignment="Left" Click="RepairMalformedInventory_Click"/>
-                                                <TextBlock Text="Select the earliest pre-grant backup; only entries with the bad '%' separator and an exact matching grant record will be removed. Unrelated slot changes are preserved."
-                                                           TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,8"/>
-                                                <Button Content="Recover one experimental gift from backup…"
-                                                        Style="{StaticResource PillButton}" Padding="12,8"
-                                                        HorizontalAlignment="Left" Click="RecoverExperimentalInventory_Click"/>
-                                                <TextBlock Text="Only removes a newly granted item if exactly one saved inventory slot differs from its pre-grant backup. No other saved items or class levels are changed."
-                                                           TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
-                                            </StackPanel>
-                                        </Border>
-                                        <Expander Header="Class levels &amp; saved inventory" IsExpanded="False" Margin="0,7,0,13">
-                                          <StackPanel>
+                                        <WrapPanel Margin="0,16,0,15">
+                                            <Button x:Name="PlayerLevelsTabButton" Content="Class levels" Tag="levels" Click="PlayerProfileTab_Click" Style="{StaticResource PillButton}" Margin="0,0,7,5"/>
+                                            <Button x:Name="PlayerInventoryTabButton" Content="Inventory" Tag="inventory" Click="PlayerProfileTab_Click" Style="{StaticResource PillButton}" Margin="0,0,7,5"/>
+                                            <Button x:Name="PlayerGiveTabButton" Content="Give items" Tag="give" Click="PlayerProfileTab_Click" Style="{StaticResource PillButton}" Margin="0,0,7,5"/>
+                                            <Button x:Name="PlayerProgressionTabButton" Content="Progression" Tag="progression" Click="PlayerProfileTab_Click" Style="{StaticResource PillButton}" Margin="0,0,7,5"/>
+                                            <Button Content="Refresh player" Click="RefreshCharacterSnapshot_Click" Style="{StaticResource PillButton}" Margin="0,0,7,5"/>
+                                        </WrapPanel>
+                                        <TextBlock x:Name="CharacterInventoryStatusText" Text="Select a character to inspect saved data." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12"/>
+                                        <StackPanel x:Name="PlayerLevelsPage">
                                         <TextBlock Text="CLASS LEVELS" Style="{StaticResource Eyebrow}"
                                                    Margin="0,2,0,9"/>
                                         <ItemsControl ItemsSource="{Binding VisibleClassProgress}" Margin="0,0,0,11">
@@ -1148,28 +1128,8 @@
                                                 </WrapPanel>
                                             </StackPanel>
                                         </Border>
-                                        <Expander Header="Saved inventory &amp; advanced progression" IsExpanded="False" Margin="0,4,0,14">
-                                            <StackPanel>
-                                        <TextBlock Text="OTHER PROGRESSION DATA"
-                                                   Style="{StaticResource Eyebrow}"
-                                                   Margin="0,3,0,7"/>
-                                        <ItemsControl ItemsSource="{Binding CharacterProgression}" Margin="0,0,0,12">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{StaticResource CardAltBrush}" CornerRadius="7"
-                                                            Padding="9" Margin="0,0,0,4">
-                                                        <DockPanel LastChildFill="True">
-                                                            <TextBlock Text="{Binding Field}" DockPanel.Dock="Left"
-                                                                       FontSize="11" FontWeight="SemiBold" Width="125"/>
-                                                            <TextBlock Text="{Binding Value}" FontSize="11"
-                                                                       Foreground="{StaticResource MutedBrush}"
-                                                                       TextWrapping="Wrap"/>
-                                                        </DockPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
+                                        </StackPanel>
+                                        <StackPanel x:Name="PlayerInventoryPage" Visibility="Collapsed">
                                         <ItemsControl ItemsSource="{Binding VisibleInventorySlots}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -1241,23 +1201,31 @@
                                                              Visibility="Collapsed"/>
                                             </StackPanel>
                                         </Border>
-                                            </StackPanel>
-                                        </Expander>
-                                          </StackPanel>
-                                        </Expander>
-                                        <Border Height="1" Background="{StaticResource StrokeBrush}" Margin="0,4,0,17"/>
-                                        <TextBlock Text="Character progression can be edited under Class levels above; use a logged-out character." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,9"/>
-                                        <TextBlock Text="ITEM BROWSER · BASE ITEM GRANT" Style="{StaticResource Eyebrow}"/>
-                                        <TextBlock Text="Search and preview items before gifting. Custom upgrades and affixes need a verified item-instance writer; only base item grants are currently enabled."
-                                                   FontSize="12" TextWrapping="Wrap"
-                                                   Foreground="{StaticResource MutedBrush}" Margin="0,9,0,13"/>
-                                        <Button Content="Choose local item icons…" Click="ChooseItemIcons_Click"
-                                                Style="{StaticResource PillButton}" HorizontalAlignment="Left"
-                                                Margin="0,0,0,7"/>
-                                        <TextBlock x:Name="ItemIconFolderText"
-                                                   Text="Optional: choose an icon PNG export folder. Default is the OrbusManager ItemIcons folder."
-                                                   TextWrapping="Wrap" FontSize="11"
-                                                   Foreground="{StaticResource MutedBrush}" Margin="0,0,0,13"/>
+                                        </StackPanel>
+                                        <StackPanel x:Name="PlayerProgressionPage" Visibility="Collapsed">
+                                        <TextBlock Text="OTHER PROGRESSION DATA"
+                                                   Style="{StaticResource Eyebrow}"
+                                                   Margin="0,3,0,7"/>
+                                        <ItemsControl ItemsSource="{Binding CharacterProgression}" Margin="0,0,0,12">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{StaticResource CardAltBrush}" CornerRadius="7"
+                                                            Padding="9" Margin="0,0,0,4">
+                                                        <DockPanel LastChildFill="True">
+                                                            <TextBlock Text="{Binding Field}" DockPanel.Dock="Left"
+                                                                       FontSize="11" FontWeight="SemiBold" Width="125"/>
+                                                            <TextBlock Text="{Binding Value}" FontSize="11"
+                                                                       Foreground="{StaticResource MutedBrush}"
+                                                                       TextWrapping="Wrap"/>
+                                                        </DockPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        </StackPanel>
+                                        <StackPanel x:Name="PlayerGivePage" Visibility="Collapsed">
+                                        <TextBlock Text="Choose an item, then configure and give it." FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"/>
+                                        <TextBlock x:Name="ItemIconFolderText" Visibility="Collapsed"/>
                                         <TextBlock Text="SEARCH BY NAME OR ID" Style="{StaticResource Eyebrow}"
                                                    Margin="0,0,0,7"/>
                                         <TextBox x:Name="PlayerItemSearchText" TextChanged="PlayerItemSearch_Changed"
@@ -1282,131 +1250,6 @@
                                             <Button Content="Other" Tag="Other" Click="PlayerItemCategory_Click"
                                                     Style="{StaticResource PillButton}" Padding="9,6" Margin="0,0,6,6"/>
                                         </WrapPanel>
-                                        <Border Background="{StaticResource CardAltBrush}" CornerRadius="9"
-                                                Padding="13">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="126"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <!-- Icons come from the user's local export and are never bundled in RM. -->
-                                                <Border x:Name="SelectedCatalogIconPreview" Grid.Column="0"
-                                                        Width="114" Height="114" HorizontalAlignment="Left"
-                                                        VerticalAlignment="Top" CornerRadius="12"
-                                                        BorderBrush="{Binding RarityColor}" BorderThickness="1"
-                                                        Background="{StaticResource BackgroundBrush}">
-                                                    <Grid>
-                                                        <Image Source="{Binding IconPath}"
-                                                               Visibility="{Binding IconImageVisibility}"
-                                                               Stretch="Uniform" Margin="9"/>
-                                                        <TextBlock Text="{Binding IconGlyph}"
-                                                                   Visibility="{Binding IconFallbackVisibility}"
-                                                                   FontSize="50" Foreground="{StaticResource TextBrush}"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center"/>
-                                                    </Grid>
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock x:Name="SelectedCatalogNameText" Text="Select an item above"
-                                                               FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                    <TextBlock x:Name="SelectedCatalogDetailsText"
-                                                               Text="Rarity, class requirements and base item properties appear here."
-                                                               TextWrapping="Wrap" FontSize="12"
-                                                               Foreground="{StaticResource MutedBrush}"
-                                                               Margin="0,8,0,0"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                        <Button x:Name="PlayerGiftButton" Content="Give selected base item"
-                                                Style="{StaticResource PrimaryButton}" Margin="0,16,0,0"
-                                                IsEnabled="False" Click="GivePlayerItem_Click"/>
-                                        <TextBlock x:Name="PlayerGiftStatusText"
-                                                   Text="Choose an item before sending an admin request."
-                                                   TextWrapping="Wrap"
-                                                   Foreground="{StaticResource MutedBrush}"
-                                                   FontSize="12" Margin="0,12,0,0"/>
-                                        <Button x:Name="PlayerPrepareGearButton"
-                                                Content="Equipment Lab · guarded single-item test…" IsEnabled="False"
-                                                Style="{StaticResource PillButton}" Margin="0,12,0,0"
-                                                Click="ToggleGearEditor_Click"/>
-                                        <Border x:Name="GearEditorPanel" Visibility="Collapsed"
-                                                Background="{StaticResource CardAltBrush}" CornerRadius="9"
-                                                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
-                                                Padding="13" Margin="0,9,0,12">
-                                            <StackPanel>
-                                                <TextBlock Text="EXPERIMENTAL EQUIPMENT GENERATOR"
-                                                           Style="{StaticResource Eyebrow}" Margin="0,0,0,8"/>
-                                                <TextBlock Text="ONE TEST ITEM AT A TIME. Character must be logged out. Preview first; RM backs up the entire inventory, writes only a newly granted empty slot, and saves a one-item rollback journal. This is unverified experimental equipment, not a normal item generator."
-                                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                                           TextWrapping="Wrap" Margin="0,0,0,11"/>
-                                                <WrapPanel>
-                                                    <StackPanel Width="93" Margin="0,0,10,9">
-                                                        <TextBlock Text="ITEM LEVEL" Style="{StaticResource Eyebrow}" Margin="0,0,0,4"/>
-                                                        <TextBox x:Name="GearItemLevelText" Text="30" ToolTip="Experimental 1–100, including level 50"/>
-                                                    </StackPanel>
-                                                    <StackPanel Width="93" Margin="0,0,10,9">
-                                                        <TextBlock Text="PLUS RANK" Style="{StaticResource Eyebrow}" Margin="0,0,0,4"/>
-                                                        <TextBox x:Name="GearPlusLevelText" Text="0" ToolTip="Experimental +0–+100; actual game scaling is not confirmed"/>
-                                                    </StackPanel>
-                                                    <StackPanel Width="138" Margin="0,0,10,9">
-                                                        <TextBlock Text="RARITY" Style="{StaticResource Eyebrow}" Margin="0,0,0,4"/>
-                                                        <ComboBox x:Name="GearRarityCombo" SelectedIndex="1" MinHeight="37">
-                                                            <ComboBoxItem Content="common"/>
-                                                            <ComboBoxItem Content="uncommon"/>
-                                                            <ComboBoxItem Content="rare"/>
-                                                            <ComboBoxItem Content="epic"/>
-                                                            <ComboBoxItem Content="legendary"/>
-                                                        </ComboBox>
-                                                    </StackPanel>
-                                                </WrapPanel>
-                                                <TextBlock Text="AFFIX IDS (comma-separated; must be real Orbus server IDs)"
-                                                           Style="{StaticResource Eyebrow}" Margin="0,0,0,4"/>
-                                                <TextBox x:Name="GearAffixesText" Margin="0,0,0,10"
-                                                         ToolTip="Known examples: pluscritdmg, plusdotdmg"
-                                                         Text=""/>
-                                                <TextBlock Text="OPTIONAL NUMERIC METADATA · Leave blank to omit"
-                                                           Style="{StaticResource Eyebrow}" Margin="0,0,0,5"/>
-                                                <WrapPanel>
-                                                    <StackPanel Width="111" Margin="0,0,10,9">
-                                                        <TextBlock Text="Max durability" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4"/>
-                                                        <TextBox x:Name="GearDurabilityText" Text="100"/>
-                                                    </StackPanel>
-                                                    <StackPanel Width="111" Margin="0,0,10,9">
-                                                        <TextBlock Text="Armour" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4"/>
-                                                        <TextBox x:Name="GearArmorText" ToolTip="Confirmed on armour drops, not on bows"/>
-                                                    </StackPanel>
-                                                    <StackPanel Width="111" Margin="0,0,10,9">
-                                                        <TextBlock Text="Attack" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4"/>
-                                                        <TextBox x:Name="GearAttackText" ToolTip="Client InventoryItemMeta.attack field; stat scaling is experimental"/>
-                                                    </StackPanel>
-                                                </WrapPanel>
-                                                <TextBlock Text="The client metadata explicitly includes attack and itemPlusLevel. How the server applies attack, item level and + scaling still needs an in-game test."
-                                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                                           TextWrapping="Wrap" Margin="0,0,0,11"/>
-                                                <Button x:Name="GearPreviewButton" Content="Preview saved @-format item (no changes)"
-                                                        Click="PreviewGear_Click" Style="{StaticResource PillButton}"
-                                                        Margin="0,0,0,8"/>
-                                                <TextBlock x:Name="GearPreviewText" FontSize="11" TextWrapping="Wrap"
-                                                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,10"
-                                                           Text="Preview the exact item string before the first test."/>
-                                                <CheckBox x:Name="GearSafetyOptInCheck"
-                                                          Checked="GearOptIn_Changed" Unchecked="GearOptIn_Changed"
-                                                          Margin="0,0,0,12">
-                                                    <TextBlock Text="I have logged out and want to test ONE experimental item. I understand it may still fail in-game."
-                                                               TextWrapping="Wrap" FontSize="12"/>
-                                                </CheckBox>
-                                                <Button x:Name="GiveExperimentalGearButton"
-                                                        Content="Run one backed-up experimental grant" IsEnabled="False"
-                                                        Style="{StaticResource PrimaryButton}"
-                                                        Click="GiveExperimentalGear_Click"/>
-                                                <TextBlock x:Name="GearGiftStatusText" Text="The full saved inventory is backed up before the admin grant."
-                                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                                           TextWrapping="Wrap" Margin="0,10,0,0"/>
-                                            </StackPanel>
-                                        </Border>
-                                        <Button x:Name="UndoEquipmentTestButton" Content="Undo a previous equipment-lab test from journal…"
-                                                Style="{StaticResource PillButton}" Margin="0,6,0,12"
-                                                Click="UndoEquipmentTest_Click" IsEnabled="False"/>
                                         <ScrollViewer MaxHeight="390" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                         <ItemsControl ItemsSource="{Binding VisiblePlayerItems}">
                                             <ItemsControl.ItemsPanel>
@@ -1465,7 +1308,129 @@
                                                        FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                        Margin="11,7,11,0"/>
                                         </DockPanel>
-
+                                        <Border Background="{StaticResource CardAltBrush}" CornerRadius="9"
+                                                Padding="13">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="126"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <!-- Icons come from the user's local export and are never bundled in RM. -->
+                                                <Border x:Name="SelectedCatalogIconPreview" Grid.Column="0"
+                                                        Width="114" Height="114" HorizontalAlignment="Left"
+                                                        VerticalAlignment="Top" CornerRadius="12"
+                                                        BorderBrush="{Binding RarityColor}" BorderThickness="1"
+                                                        Background="{StaticResource BackgroundBrush}">
+                                                    <Grid>
+                                                        <Image Source="{Binding IconPath}"
+                                                               Visibility="{Binding IconImageVisibility}"
+                                                               Stretch="Uniform" Margin="9"/>
+                                                        <TextBlock Text="{Binding IconGlyph}"
+                                                                   Visibility="{Binding IconFallbackVisibility}"
+                                                                   FontSize="50" Foreground="{StaticResource TextBrush}"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="SelectedCatalogNameText" Text="Select an item"
+                                                               FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock x:Name="SelectedCatalogDetailsText"
+                                                               Text="Rarity, class requirements and base item properties appear here."
+                                                               TextWrapping="Wrap" FontSize="12"
+                                                               Foreground="{StaticResource MutedBrush}"
+                                                               Margin="0,8,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                        <Button x:Name="PlayerGiftButton" Content="Give item"
+                                                Style="{StaticResource PrimaryButton}" Margin="0,16,0,0"
+                                                IsEnabled="False" Click="GivePlayerItem_Click"/>
+                                        <TextBlock x:Name="PlayerGiftStatusText"
+                                                   Text="Choose an item before sending an admin request."
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   FontSize="12" Margin="0,12,0,0"/>
+                                        <Button x:Name="PlayerPrepareGearButton" Visibility="Collapsed" Click="ToggleGearEditor_Click"/>
+                                        <Border x:Name="GearEditorPanel" Visibility="Collapsed"
+                                                Background="{StaticResource CardAltBrush}" CornerRadius="9"
+                                                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
+                                                Padding="13" Margin="0,9,0,12">
+                                            <StackPanel>
+                                                <TextBlock Text="EQUIPMENT SETTINGS"
+                                                           Style="{StaticResource Eyebrow}" Margin="0,0,0,8"/>
+                                                <TextBlock Text="Set level and rank, then enter the actual stat. Authentic scaling is not yet verified."
+                                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                           TextWrapping="Wrap" Margin="0,0,0,11"/>
+                                                <StackPanel Margin="0,0,0,12">
+                                                    <TextBlock Text="ITEM LEVEL" Style="{StaticResource Eyebrow}"/>
+                                                    <DockPanel LastChildFill="True" Margin="0,5,0,9">
+                                                        <TextBox x:Name="GearItemLevelText" Width="65" DockPanel.Dock="Right" Margin="10,0,0,0"
+                                                                 Text="{Binding ElementName=GearItemLevelSlider, Path=Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus, StringFormat=F0}"/>
+                                                        <Slider x:Name="GearItemLevelSlider" Minimum="1" Maximum="100" Value="30" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                    <TextBlock Text="PLUS RANK" Style="{StaticResource Eyebrow}"/>
+                                                    <DockPanel LastChildFill="True" Margin="0,5,0,12">
+                                                        <TextBox x:Name="GearPlusLevelText" Width="65" DockPanel.Dock="Right" Margin="10,0,0,0"
+                                                                 Text="{Binding ElementName=GearPlusLevelSlider, Path=Value, Mode=TwoWay, UpdateSourceTrigger=LostFocus, StringFormat=F0}"/>
+                                                        <Slider x:Name="GearPlusLevelSlider" Minimum="0" Maximum="100" Value="0" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                    <TextBlock Text="RARITY" Style="{StaticResource Eyebrow}" Margin="0,0,0,4"/>
+                                                    <ComboBox x:Name="GearRarityCombo" SelectedIndex="1" MinHeight="37" Width="160" HorizontalAlignment="Left" Foreground="#16181C" Background="#E4E5E8">
+                                                        <ComboBoxItem Content="common"/>
+                                                        <ComboBoxItem Content="uncommon"/>
+                                                        <ComboBoxItem Content="rare"/>
+                                                        <ComboBoxItem Content="epic"/>
+                                                        <ComboBoxItem Content="legendary"/>
+                                                    </ComboBox>
+                                                </StackPanel>
+                                                <TextBlock Text="AFFIX IDS (comma-separated; must be real Orbus server IDs)"
+                                                           Style="{StaticResource Eyebrow}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="GearAffixesText" Margin="0,0,0,10"
+                                                         ToolTip="Known examples: pluscritdmg, plusdotdmg"
+                                                         Text=""/>
+                                                <TextBlock Text="STATS · Leave blank to omit"
+                                                           Style="{StaticResource Eyebrow}" Margin="0,0,0,5"/>
+                                                <WrapPanel>
+                                                    <StackPanel Width="111" Margin="0,0,10,9">
+                                                        <TextBlock Text="Max durability" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4"/>
+                                                        <TextBox x:Name="GearDurabilityText" Text="100"/>
+                                                    </StackPanel>
+                                                    <StackPanel x:Name="GearArmorField" Width="111" Margin="0,0,10,9">
+                                                        <TextBlock Text="Armour" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4"/>
+                                                        <TextBox x:Name="GearArmorText" ToolTip="Confirmed on armour drops, not on bows"/>
+                                                    </StackPanel>
+                                                    <StackPanel x:Name="GearAttackField" Width="111" Margin="0,0,10,9">
+                                                        <TextBlock Text="Attack" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4"/>
+                                                        <TextBox x:Name="GearAttackText" ToolTip="Client InventoryItemMeta.attack field; stat scaling is experimental"/>
+                                                    </StackPanel>
+                                                </WrapPanel>
+                                                <TextBlock Text="Level and + rank do not calculate attack or armour."
+                                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                           TextWrapping="Wrap" Margin="0,0,0,11"/>
+                                                <Button x:Name="GearPreviewButton" Content="Preview item metadata"
+                                                        Click="PreviewGear_Click" Style="{StaticResource PillButton}"
+                                                        Margin="0,0,0,8"/>
+                                                <TextBlock x:Name="GearPreviewText" FontSize="11" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,10"
+                                                           Text=""/>
+                                                <CheckBox x:Name="GearSafetyOptInCheck"
+                                                          Checked="GearOptIn_Changed" Unchecked="GearOptIn_Changed"
+                                                          Margin="0,0,0,12">
+                                                    <TextBlock Text="Character is logged out."
+                                                               TextWrapping="Wrap" FontSize="12"/>
+                                                </CheckBox>
+                                                <Button x:Name="GiveExperimentalGearButton"
+                                                        Content="Give equipment" IsEnabled="False"
+                                                        Style="{StaticResource PrimaryButton}"
+                                                        Click="GiveExperimentalGear_Click"/>
+                                                <TextBlock x:Name="GearGiftStatusText" Text="Inventory backed up automatically before giving equipment."
+                                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                           TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Button x:Name="UndoEquipmentTestButton" Visibility="Collapsed" Click="UndoEquipmentTest_Click"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
