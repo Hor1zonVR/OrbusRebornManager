@@ -157,6 +157,21 @@
             <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
         </Style>
 
+        <!-- Programmatically created buttons use the same readable theme by default. -->
+        <Style TargetType="Button" BasedOn="{StaticResource PillButton}"/>
+
+        <!-- Native ComboBox chrome is light on Windows; keep its text and popup readable. -->
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#16181C"/>
+            <Setter Property="Background" Value="#E4E5E8"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Style.Resources>
+                <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#16181C"/></Style>
+                <Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="#16181C"/></Style>
+            </Style.Resources>
+        </Style>
+
         <!-- Card action icons are real vector geometry, not font glyphs.
              Segoe MDL2's private-use symbols rendered as boxes on some PCs. -->
         <DataTemplate x:Key="InstanceMoreIcon">
