@@ -632,6 +632,7 @@
                                    Foreground="{StaticResource MutedBrush}"/>
                     </StackPanel>
                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                        <Button Content="Remote server" Click="RemoteServer_Click" Style="{StaticResource PillButton}" Margin="0,0,9,0"/>
                         <Button Content="Detect server" Click="DetectServer_Click"
                                 Style="{StaticResource PillButton}" Margin="0,0,9,0"/>
                         <Button Content="+  Add existing server"
