@@ -72,6 +72,13 @@ elif action=='query':
     if not isinstance(args,list) or len(args)<6 or args[:4]!=['exec','-T','api','node'] or args[4]!='-e' or not all(isinstance(a,str) for a in args):
         raise ValueError('Invalid character query')
     out=compose(*args)
+elif action=='gift':
+    import urllib.parse
+    char=q['args'][0]
+    item=int(q['args'][1])
+    if not isinstance(char,str) or not 0<len(char)<=80 or any(ord(c)<32 or c in '/\\' for c in char) or item<=1:
+        raise ValueError('Invalid character or item')
+    out=compose('exec','-T','api','curl','-fsS','--max-time','12','http://localhost:3000/admin/updateinventory/'+urllib.parse.quote(char,safe='')+'/'+str(item))
 elif action=='serverinfo':
     out=compose('exec','-T','api','curl','-fsS','--max-time','9','http://localhost:3000/serverinfo')
 elif action=='catalog':
@@ -196,6 +203,8 @@ print(json.dumps(out,ensure_ascii=True))
     public async Task<ServerHostStatus> GetStatusAsync() => ServerHostService.ParseStatusOutput(await RunAsync<string>("status"));
     public Task<string> QueryCharacterAsync(params string[] args) => RunAsync<string>("query", args: args);
     public Task<string> ServerInfoAsync() => RunAsync<string>("serverinfo");
+    public Task<string> GiveBaseItemAsync(string character, int itemId) =>
+        RunAsync<string>("gift",args:new[] { character, itemId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
     public Task<string> CatalogAsync() => RunAsync<string>("catalog");
     public async Task<string> ImportAsync(string path)
     {
