@@ -73,7 +73,11 @@ public static class ServerModSettings
             throw new InvalidOperationException("Component too large.");
         string? line = File.ReadLines(path).Take(32)
             .FirstOrDefault(l => l.StartsWith(Marker, StringComparison.Ordinal));
-        if (line == null) return null;
+        return ParseManifestLine(line);
+    }
+    public static ServerModManifest? ParseManifestLine(string? line)
+    {
+        if (line == null || !line.StartsWith(Marker, StringComparison.Ordinal)) return null;
         if (line.Length > MaxBytes) throw new InvalidOperationException("Manifest too large.");
         var m = JsonSerializer.Deserialize<ServerModManifest>(line[Marker.Length..], Options)
             ?? throw new InvalidOperationException("Invalid manifest.");
@@ -130,12 +134,18 @@ public static class ServerModSettings
     public static Dictionary<string, JsonElement> Load(string server, ServerModManifest m)
     {
         var path = SettingsPath(server, m);
+        if (File.Exists(path) && new FileInfo(path).Length > MaxBytes)
+            throw new InvalidOperationException("Settings file too large.");
+        return ParseSettings(m, File.Exists(path) ? File.ReadAllText(path) : null);
+    }
+    public static Dictionary<string, JsonElement> ParseSettings(ServerModManifest m, string? json)
+    {
         var result = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        if (File.Exists(path))
+        if (json != null)
         {
-            if (new FileInfo(path).Length > MaxBytes)
+            if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxBytes)
                 throw new InvalidOperationException("Settings file too large.");
-            result = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(File.ReadAllText(path), Options)
+            result = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json, Options)
                 ?? throw new InvalidOperationException("Invalid settings file.");
         }
         foreach (var s in m.AdminSettings)
