@@ -167,6 +167,8 @@ public partial class MainWindow
 
     private void UpdatePlayerSelection(ServerPlayerEntry player)
     {
+        bool changed = _chosenPlayer == null || !string.Equals(_chosenPlayer.Name, player.Name, StringComparison.OrdinalIgnoreCase);
+        if (changed) { ResetInventoryViewer(); ShowPlayerProfileTab("levels"); }
         CloseClassLevelEditor();
         if (GearSafetyOptInCheck != null) GearSafetyOptInCheck.IsChecked = false;
         _chosenPlayer = player;
@@ -174,7 +176,7 @@ public partial class MainWindow
         PlayerProfilePanel.Visibility = Visibility.Visible;
         PlayerProfileNameText.Text = player.Name;
         PlayerProfilePresenceText.Text = player.PresenceText;
-        PlayerGiftStatusText.Text = "Choose an item below to prepare a base-item grant.";
+        PlayerGiftStatusText.Text = "Choose an item to give.";
         _ = LoadCharacterSnapshotAsync();
         UpdateGrantEnabled();
     }
@@ -186,8 +188,27 @@ public partial class MainWindow
         _chosenPlayer = null;
         PlayerSelectionEmpty.Visibility = Visibility.Visible;
         PlayerProfilePanel.Visibility = Visibility.Collapsed;
+        ShowPlayerProfileTab("levels");
         ++_characterRequest;
         UpdateGrantEnabled();
+    }
+
+    private void PlayerProfileTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tab }) ShowPlayerProfileTab(tab);
+    }
+
+    private void ShowPlayerProfileTab(string tab)
+    {
+        if (PlayerLevelsPage == null || PlayerInventoryPage == null ||
+            PlayerGivePage == null || PlayerProgressionPage == null) return;
+        PlayerLevelsPage.Visibility = tab == "levels" ? Visibility.Visible : Visibility.Collapsed;
+        PlayerInventoryPage.Visibility = tab == "inventory" ? Visibility.Visible : Visibility.Collapsed;
+        PlayerGivePage.Visibility = tab == "give" ? Visibility.Visible : Visibility.Collapsed;
+        PlayerProgressionPage.Visibility = tab == "progression" ? Visibility.Visible : Visibility.Collapsed;
+        var selected = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(48, 60, 62));
+        foreach (var button in new[] { PlayerLevelsTabButton, PlayerInventoryTabButton, PlayerGiveTabButton, PlayerProgressionTabButton })
+            button.Background = (string?)button.Tag == tab ? selected : System.Windows.Media.Brushes.Transparent;
     }
 
     private void PlayerItemSearch_Changed(object sender, TextChangedEventArgs e)
