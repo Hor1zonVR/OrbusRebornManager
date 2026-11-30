@@ -21,6 +21,7 @@ public sealed class ServerCardRow : INotifyPropertyChanged
 {
     public string Path { get; }
     public string Name { get; }
+    public string DisplayPath => Path == "remote:ssh" ? "Remote server · SSH" : Path;
     private string _status = "Not checked";
     public string Status
     {
@@ -295,7 +296,7 @@ public partial class MainWindow
 
     private void ShowServerTab(string tab)
     {
-        if (IsRemoteSelected && tab is ("players" or "world")) tab = "overview";
+        if (IsRemoteSelected && (tab == "players" || tab == "world")) tab = "overview";
         _serverTab = tab;
         ServerOverviewTab.Visibility = tab == "overview" ? Visibility.Visible : Visibility.Collapsed;
         ServerPlayersTab.Visibility = tab == "players" ? Visibility.Visible : Visibility.Collapsed;
@@ -609,7 +610,7 @@ public partial class MainWindow
 
     private async void ToggleServerComponent_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: ServerComponentRow component } button || !button.IsEnabled) return;
+        if (sender is not Button button || button.Tag is not ServerComponentRow component || !button.IsEnabled) return;
         string? folder = ServerTarget();
         if (folder == null) return;
         string action = component.Enabled ? "Disable" : "Enable";
