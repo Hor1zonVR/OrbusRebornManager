@@ -36,8 +36,9 @@ public sealed class ServerCardRow : INotifyPropertyChanged
     private void Changed([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
-    public ServerCardRow(string path)
+    public ServerCardRow(string path, string? remoteName = null)
     {
+        if (remoteName != null) { Path = path; Name = remoteName; return; }
         Path = path;
         Name = System.IO.Path.GetFileName(path.TrimEnd(System.IO.Path.DirectorySeparatorChar));
         try
@@ -112,6 +113,8 @@ public partial class MainWindow
                 !ServerCards.Any(x => x.Path.Equals(path, StringComparison.OrdinalIgnoreCase)))
                 ServerCards.Add(new ServerCardRow(path));
         }
+        var remote = ReadRemoteProfile();
+        if (remote != null) ServerCards.Add(new ServerCardRow(RemoteCardKey, "Remote · " + remote.Host));
         EmptyServerLibrary.Visibility = ServerCards.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
         ServerLibraryCount.Text = ServerCards.Count == 1 ? "1 saved server" :
@@ -122,6 +125,7 @@ public partial class MainWindow
     {
         try
         {
+            if (IsRemoteSelected) throw new InvalidOperationException("This operation is not available for remote servers yet.");
             if (string.IsNullOrWhiteSpace(_selectedServerPath))
                 throw new InvalidOperationException("Choose a server card first.");
             return ServerHostService.ValidateServerPath(_selectedServerPath);
@@ -179,18 +183,15 @@ public partial class MainWindow
         _serverCardRefreshBusy = true;
         try
         {
-            if (!await _serverHost.DockerReadyAsync())
-            {
-                foreach (var card in ServerCards.ToArray())
-                    if (ServerCards.Contains(card)) card.Status = "Docker Desktop offline";
-                return;
-            }
+            bool? localReady = null;
             foreach (var card in ServerCards.ToArray())
             {
                 if (ServerLibraryPanel.Visibility != Visibility.Visible) break;
                 try
                 {
-                    var status = await _serverHost.GetStatusAsync(card.Path);
+                    if (card.Path != RemoteCardKey && (localReady ??= await _serverHost.DockerReadyAsync()) != true)
+                    { card.Status = "Docker Desktop offline"; continue; }
+                    var status = await GetSelectedStatusAsync(card.Path);
                     if (ServerCards.Contains(card))
                         card.Status = status.Running ? "● Running" : "○ Stopped";
                 }
@@ -244,6 +245,13 @@ public partial class MainWindow
             "Remove '" + row.Name + "' from OrbusManager?\n\nThis only removes the saved entry; the Docker server, database and files are NOT deleted.",
             "Forget server", MessageBoxButton.YesNo,
             MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (row.Path == RemoteCardKey)
+        {
+            try { if (File.Exists(RemoteProfilePath)) File.Delete(RemoteProfilePath); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Could not forget remote server"); return; }
+            if (IsRemoteSelected) _selectedServerPath = null;
+            RefreshServerCards(); return;
+        }
         _settings.ManagedServerPaths.RemoveAll(p =>
             p.Equals(row.Path, StringComparison.OrdinalIgnoreCase));
         if (_settings.ServerPath.Equals(row.Path, StringComparison.OrdinalIgnoreCase))
@@ -262,14 +270,19 @@ public partial class MainWindow
 
     private void OpenServerDetail(string path, string tab)
     {
-        try { _selectedServerPath = ServerHostService.ValidateServerPath(path); }
+        if (_serverBusy) return;
+        try { _selectedServerPath = path == RemoteCardKey && ReadRemoteProfile() != null ? RemoteCardKey : ServerHostService.ValidateServerPath(path); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Server unavailable"); return; }
-        _settings.ServerPath = _selectedServerPath;
-        _service.SaveSettings(_settings);
+        if (!IsRemoteSelected) { _settings.ServerPath = _selectedServerPath; _service.SaveSettings(_settings); }
         SelectedServerName.Text = ServerCards.FirstOrDefault(x =>
             x.Path.Equals(_selectedServerPath, StringComparison.OrdinalIgnoreCase))?.Name
             ?? System.IO.Path.GetFileName(_selectedServerPath);
-        SelectedServerPathText.Text = _selectedServerPath;
+        SelectedServerPathText.Text = IsRemoteSelected ? "SSH · " + ReadRemoteProfile()?.Host + " · " + ReadRemoteProfile()?.Folder : _selectedServerPath;
+        ServerPlayersTabButton.IsEnabled = !IsRemoteSelected;
+        WorldTabButton.IsEnabled = !IsRemoteSelected;
+        ExportFullServerLogsButton.IsEnabled = !IsRemoteSelected;
+        OpenLocalServerFolderButton.IsEnabled = !IsRemoteSelected;
+        ImportLocalServerComponentButton.IsEnabled = !IsRemoteSelected;
         _serverStatusKnown = false;
         _serverRunning = false;
         SetServerStatusUnknown();
@@ -282,6 +295,7 @@ public partial class MainWindow
 
     private void ShowServerTab(string tab)
     {
+        if (IsRemoteSelected && tab is ("players" or "world")) tab = "overview";
         _serverTab = tab;
         ServerOverviewTab.Visibility = tab == "overview" ? Visibility.Visible : Visibility.Collapsed;
         ServerPlayersTab.Visibility = tab == "players" ? Visibility.Visible : Visibility.Collapsed;
@@ -342,15 +356,17 @@ public partial class MainWindow
             ? Brushes.White : new SolidColorBrush(Color.FromRgb(18, 36, 32));
     }
 
+    private string? ServerTarget(bool warn = true) => IsRemoteSelected ? RemoteCardKey : ServerFolder(warn);
+    private Task<ServerHostStatus> GetSelectedStatusAsync(string target) => target == RemoteCardKey ? RemoteService().GetStatusAsync() : _serverHost.GetStatusAsync(target);
     private async Task RefreshServerStatusAsync()
     {
-        string? folder = ServerFolder(false);
+        string? folder = ServerTarget(false);
         if (folder == null || _serverBusy || _serverStatusLoading) return;
         _serverStatusLoading = true;
         int request = ++_statusRequestNumber;
         try
         {
-            var status = await _serverHost.GetStatusAsync(folder);
+            var status = await GetSelectedStatusAsync(folder);
             if (request != _statusRequestNumber || _serverBusy ||
                 !string.Equals(folder, _selectedServerPath, StringComparison.OrdinalIgnoreCase)) return;
             _serverRunning = status.Running;
@@ -373,7 +389,7 @@ public partial class MainWindow
                 !string.Equals(folder, _selectedServerPath, StringComparison.OrdinalIgnoreCase)) return;
             // When the daemon is offline, offer the same Start button to launch it.
             // Other Compose errors remain unavailable; never guess server status.
-            bool dockerReady = await _serverHost.DockerReadyAsync();
+            bool dockerReady = folder == RemoteCardKey || await _serverHost.DockerReadyAsync();
             _serverStatusKnown = !dockerReady;
             _serverRunning = false;
             ServerStateText.Text = dockerReady ? "Unavailable" : "Docker Desktop offline";
@@ -401,7 +417,7 @@ public partial class MainWindow
     private async Task RunServerCommandAsync(Func<string, Task<string>> action,
         string label, bool confirm)
     {
-        string? folder = ServerFolder();
+        string? folder = ServerTarget();
         if (folder == null || _serverBusy) return;
         if (confirm && MessageBox.Show(this,
             label + "?\n\nConnected players may be disconnected. This action does NOT delete your characters or database.",
@@ -437,15 +453,15 @@ public partial class MainWindow
     {
         if (!_serverStatusKnown || _serverBusy) return;
         bool stop = _serverRunning;
-        await RunServerCommandAsync(stop ? _serverHost.StopAsync : _serverHost.StartAsync,
+        await RunServerCommandAsync(target => target == RemoteCardKey ? (stop ? RemoteService().StopAsync() : RemoteService().StartAsync()) : (stop ? _serverHost.StopAsync(target) : _serverHost.StartAsync(target)),
             stop ? "Stop server" : "Start server", confirm: stop);
     }
 
     private async void RestartServer_Click(object sender, RoutedEventArgs e) =>
-        await RunServerCommandAsync(_serverHost.RestartAsync, "Restart game and API", confirm: true);
+        await RunServerCommandAsync(target => target == RemoteCardKey ? RemoteService().RestartAsync() : _serverHost.RestartAsync(target), "Restart game and API", confirm: true);
 
     private async void ReloadServerMods_Click(object sender, RoutedEventArgs e) =>
-        await RunServerCommandAsync(_serverHost.ReloadComponentsAsync, "Reload server mods", confirm: true);
+        await RunServerCommandAsync(target => target == RemoteCardKey ? RemoteService().ReloadAsync() : _serverHost.ReloadComponentsAsync(target), "Reload server mods", confirm: true);
 
     private void OpenServerFolder_Click(object sender, RoutedEventArgs e)
     {
@@ -458,12 +474,12 @@ public partial class MainWindow
     private async Task RefreshConsoleAsync(bool force = false)
     {
         if (_consoleLoading || _serverBusy || _serverTab != "console") return;
-        string? folder = ServerFolder(false);
+        string? folder = ServerTarget(false);
         if (folder == null) return;
         _consoleLoading = true;
         try
         {
-            string text = await _serverHost.LogsAsync(folder);
+            string text = await (folder == RemoteCardKey ? RemoteService().LogsAsync() : _serverHost.LogsAsync(folder));
             if (!string.Equals(folder, _selectedServerPath, StringComparison.OrdinalIgnoreCase)) return;
             string result = string.IsNullOrWhiteSpace(text) ? "(No recent server logs.)" :
                 text.Length <= 60000 ? text : text[^60000..];
@@ -530,25 +546,29 @@ public partial class MainWindow
         finally
         {
             _fullLogExporting = false;
-            ExportFullServerLogsButton.IsEnabled = true;
+            ExportFullServerLogsButton.IsEnabled = !IsRemoteSelected;
         }
     }
 
-    private void RefreshServerComponentRows()
+    private int _componentRefreshRequest;
+    private async void RefreshServerComponentRows()
     {
         if (InstalledServerComponents == null || ServerComponentPathText == null) return;
+        int request = ++_componentRefreshRequest;
         InstalledServerComponents.Clear();
-        string? folder = ServerFolder(false);
+        string? folder = ServerTarget(false);
         if (folder == null)
         {
             ServerComponentPathText.Text = "Choose your server under My Servers first.";
             EmptyInstalledServerComponents.Visibility = Visibility.Visible;
             return;
         }
-        ServerComponentPathText.Text = Path.Combine(folder, "mods", "components");
+        ServerComponentPathText.Text = folder == RemoteCardKey ? "SSH · remote mods/components" : Path.Combine(folder, "mods", "components");
         try
         {
-            foreach (var component in _serverComponents.List(folder))
+            var components = folder == RemoteCardKey ? await RemoteService().ListAsync() : _serverComponents.List(folder).ToArray();
+            if (request != _componentRefreshRequest || folder != _selectedServerPath) return;
+            foreach (var component in components)
                 InstalledServerComponents.Add(component);
             EmptyInstalledServerComponents.Visibility =
                 InstalledServerComponents.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -556,7 +576,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             EmptyInstalledServerComponents.Visibility = Visibility.Visible;
-            Log("Couldn't read server components: " + ex.Message);
+            if (request == _componentRefreshRequest) Log("Couldn't read server components: " + ex.Message);
         }
     }
 
@@ -587,10 +607,10 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Import failed"); }
     }
 
-    private void ToggleServerComponent_Click(object sender, RoutedEventArgs e)
+    private async void ToggleServerComponent_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: ServerComponentRow component }) return;
-        string? folder = ServerFolder();
+        if (sender is not Button { Tag: ServerComponentRow component } button || !button.IsEnabled) return;
+        string? folder = ServerTarget();
         if (folder == null) return;
         string action = component.Enabled ? "Disable" : "Enable";
         if (MessageBox.Show(this,
@@ -599,11 +619,14 @@ public partial class MainWindow
             MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
-            _serverComponents.Toggle(folder, component);
+            button.IsEnabled = false;
+            if (folder == RemoteCardKey) await RemoteService().ToggleAsync(component);
+            else _serverComponents.Toggle(folder, component);
             RefreshServerComponentRows();
             Log(component.FileName + (component.Enabled ? " disabled." : " enabled.") + " Restart game to apply.");
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Component action failed"); }
+        finally { button.IsEnabled = true; }
     }
 
     private async void InstallServerCatalogMod_Click(object sender, RoutedEventArgs e)
