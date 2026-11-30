@@ -162,14 +162,14 @@
 
         <!-- Native ComboBox chrome is light on Windows; keep its text and popup readable. -->
         <Style TargetType="ComboBox">
-            <Setter Property="Foreground" Value="#16181C"/>
-            <Setter Property="Background" Value="#E4E5E8"/>
-            <Setter Property="Padding" Value="8,5"/>
-            <Setter Property="MinHeight" Value="32"/>
             <Style.Resources>
                 <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#16181C"/></Style>
                 <Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="#16181C"/></Style>
             </Style.Resources>
+            <Setter Property="Foreground" Value="#16181C"/>
+            <Setter Property="Background" Value="#E4E5E8"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="MinHeight" Value="32"/>
         </Style>
 
         <!-- Card action icons are real vector geometry, not font glyphs.
