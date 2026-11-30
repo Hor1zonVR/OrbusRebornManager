@@ -76,6 +76,11 @@ public sealed class ServerHostService
     public async Task<ServerHostStatus> GetStatusAsync(string serverPath)
     {
         string output = await ComposeAsync(serverPath, 20000, "ps", "--format", "json");
+        return ParseStatusOutput(output);
+    }
+
+    public static ServerHostStatus ParseStatusOutput(string output)
+    {
         var services = new List<ServerServiceStatus>();
         string[] lines = output.TrimStart().StartsWith("[", StringComparison.Ordinal)
             ? new[] { output } : output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
